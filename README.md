@@ -1,8 +1,8 @@
-![](https://github.com/hasii2011/code-ally-basic/blob/master/developer/agpl-license-web-badge-version-2-256x48.png "AGPL")
-
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/hasii2011/pytrek/tree/master.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/hasii2011/pytrek/tree/master)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://GitHub.com/Naereen/StrapDown.js/graphs/commit-activity)
-[![forthebadge made-with-python](http://ForTheBadge.com/images/badges/made-with-python.svg)](https://www.python.org/)
+[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/hasii2011/pytrek/graphs/commit-activity)
+[![CI & macOS Release Packaging](https://github.com/hasii2011/pytrek/actions/workflows/ci.yml/badge.svg)](https://github.com/hasii2011/pytrek/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![Made with Python](https://img.shields.io/badge/Made%20with-Python-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![GitHub Copilot: No](https://img.shields.io/badge/GitHub_Copilot-No-red?logo=github&style=flat-square)](https://github.com/hasii2011/code-ally-basic/wiki/GitHub-Copilot)
 
 ## Introduction
 
@@ -44,7 +44,7 @@ When you enter a quadrant, you are presented with the **Quadrant View**, display
     * The dreaded Super-commander (which hunts Starbases and moves between quadrants).
 
 * **Starbases:** Safe havens represented by green circular icons. Docking adjacent to a Starbase replenishes your energy, photon torpedoes, and repairs damaged systems.
-* **Tactical Display & Sound:** Real-time visual feedback is shown for phaser fire (blue directional bolts), photon torpedoes (gray torpedo sprites with radiation symbols), and explosions/damage.
+* **Tactical Display & Sound:** Real-time visual feedback is shown for Phaser fire (blue directional bolts), photon torpedoes (gray torpedo sprites with radiation symbols), and explosions/damage.
 * **Status Console:** Located on the right, it monitors:
     * Your current Condition (Green, Yellow, Red, or Docked), StarDate
     * the current coordinates
@@ -124,7 +124,7 @@ Space is filled with dynamic hazards and resources:
 # Notes
 Written in Python 3 using the arcade library by [Humberto A. Sanchez II](https://www.linkedin.com/in/hasii/)
 
-Written by <a href="mailto:humberto.a.sanchez.ii@gmail.com?subject=Hello Humberto">Humberto A. Sanchez II</a>  (C) 2026
+Written by <a href="mailto:humberto.a.sanchez.ii@gmail.com?subject=Hello Humberto">Humberto A. Sanchez II</a>  © 2026
 
 ---
 
