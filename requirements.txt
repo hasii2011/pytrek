@@ -17,4 +17,5 @@ buildlackey==2.1.0
 codeallybasic==1.41.0
 
 arcade==3.3.3
+pyglet==2.1.19
 shapely==2.1.2

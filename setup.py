@@ -111,8 +111,9 @@ DATA_FILES = [
 PY2APP_OPTIONS: Dict[str, Any] = {
     'plist': {
         'NSRequiresAquaSystemAppearance': 'False',
+        'NSQuitAlwaysKeepsWindows': False,
         'CFBundleGetInfoString': 'Plays Star Trek 1975',
-        'CFBundleIdentifier': 'game',
+        'CFBundleIdentifier': 'pytrek',
         'CFBundleShortVersionString': __version__,
         'CFBundleDocumentTypes': [
             {

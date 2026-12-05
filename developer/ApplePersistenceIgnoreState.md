@@ -1,38 +1,33 @@
-# macOS `ApplePersistenceIgnoreState` Notice
+# macOS Startup Notices (`ApplePersistenceIgnoreState` & FFmpeg)
 
-## Symptom
+## Symptoms
 
-When launching `PyTrek.app`, macOS logs a message similar to:
+When launching `PyTrek.app` or `python -m pytrek.PyTrek`, two startup notices appeared:
 
 ```text
-PyTrek[21189:2854956] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/.../T/game.savedState
+pyglet/media/codecs/__init__.pyc:113: UserWarning: FFmpeg release version not found. This may be a new or untested release.
+PyTrek[50256:3497581] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/.../T/pytrek.savedState
 ```
 
-## Cause
+## Root Causes
 
-macOS AppKit's window-state restoration system tracks saved state under `~/Library/Saved Application State/<CFBundleIdentifier>.savedState`. Because `setup.py` sets `'CFBundleIdentifier': 'game'` in `PY2APP_OPTIONS['plist']`, macOS uses `game.savedState`. When it detects stale or ignored state (for example after a crash/force-quit or when state restoration is disabled), it logs this notice and writes temporary state to `/var/folders/.../T/game.savedState`.
+1. **`ApplePersistenceIgnoreState` (`pyglet/app/cocoa.py`):**
+   `pyglet` includes an old macOS 10.8 (Mountain Lion) workaround that checks `NSUserDefaults.standardUserDefaults().objectForKey_("ApplePersistenceIgnoreState")` on startup and sets it to `True` when missing. Having `ApplePersistenceIgnoreState = True` in `NSUserDefaults` is what causes macOS AppKit to log the `"Existing state will not be touched..."` notice.
+2. **FFmpeg `UserWarning` (`pyglet/media/codecs/__init__.py`):**
+   `pyglet 2.1.14`'s `release_versions` lookup table only lists FFmpeg 4.x–8.x (`avcodec` 58–62), so systems with FFmpeg 9.x (`avcodec: 63`) emitted a `UserWarning` when `arcade` imported `pyglet`.
 
-## How to Fix / Silence It
+## Permanent Fixes Implemented
 
-### 1. Quick Local Fix (via `defaults`)
+1. **`requirements.txt`:**
+   * Pins `pyglet==2.1.19` (compatible with `arcade==3.3.3`, which requires `pyglet~=2.1.5`), which officially adds FFmpeg 9.x (`avcodec: 63, avformat: 63, avutil: 61, swresample: 7, swscale: 10`) to `pyglet/media/codecs/ffmpeg_lib/compat.py`.
+2. **`src/pytrek/PyTrek.py`:**
+   * Calls `_disableMacOSPersistenceIgnoreState()` at the start of `main()` on macOS to set `ApplePersistenceIgnoreState = False` in `NSUserDefaults` before `pyglet/app/cocoa.py` initializes, preventing `pyglet` from writing `True`.
+3. **`setup.py`:**
+   * Sets `'CFBundleIdentifier': 'pytrek'` (instead of `'game'`) and `'NSQuitAlwaysKeepsWindows': False` in `PY2APP_OPTIONS['plist']` (without `'ApplePersistenceIgnoreState': True`).
 
-Tell macOS to ignore saved state for the bundle identifier:
+## Manual CLI Reset (If Needed)
 
 ```zsh
-defaults write game ApplePersistenceIgnoreState YES
+defaults write pytrek ApplePersistenceIgnoreState -bool NO
+defaults write org.python.python ApplePersistenceIgnoreState -bool NO
 ```
-
-Optionally, remove any stale saved state directory:
-
-```zsh
-rm -rf ~/Library/Saved\ Application\ State/game.savedState
-```
-
-*(If `CFBundleIdentifier` is later changed from `'game'` to another value, use that bundle identifier in the commands above.)*
-
-### 2. Permanent Fix in `setup.py`
-
-In `PY2APP_OPTIONS['plist']` inside `setup.py`:
-
-* Add `'NSQuitAlwaysKeepsWindows': False` (and/or `'ApplePersistenceIgnoreState': True`) so macOS does not attempt to persist or restore window state for `PyTrek.app`.
-* Consider updating `'CFBundleIdentifier': 'game'` to a unique identifier (such as `'com.hasii2011.pytrek'` or `'pytrek'`) to avoid colliding with other apps using `'game'`.

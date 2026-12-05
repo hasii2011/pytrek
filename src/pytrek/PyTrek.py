@@ -1,8 +1,11 @@
 
+from typing import Any
 from typing import cast
 
 from logging import Logger
 from logging import getLogger
+
+from sys import platform
 
 # noinspection PyPackageRequirements
 from PIL import ImageFont
@@ -29,6 +32,7 @@ from pytrek.Constants import QUADRANT_GRID_WIDTH
 from pytrek.Constants import SCREEN_HEIGHT
 from pytrek.Constants import SCREEN_WIDTH
 from pytrek.Constants import STATUS_VIEW_WIDTH
+from pytrek.Constants import THE_GREAT_MAC_PLATFORM
 
 from pytrek.commandparser.InvalidCommandException import InvalidCommandException
 from pytrek.commandparser.InvalidCommandValueException import InvalidCommandValueException
@@ -59,7 +63,9 @@ from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.GameSettings import GameSettings
 
-SCREEN_TITLE:  str = "PyTrek"
+SCREEN_TITLE:           str = "PyTrek"
+MACOS_PERSISTENCE_KEY:  str = 'ApplePersistenceIgnoreState'
+NS_USER_DEFAULTS_CLASS: str = 'NSUserDefaults'
 
 
 class PyTrekV2(View):
@@ -219,8 +225,28 @@ class PyTrekV2(View):
         return False
 
 
+def _disableMacOSPersistenceIgnoreState():
+    """
+    Prevents pyglet's macOS 10.8 workaround (pyglet/app/cocoa.py) from setting
+    ApplePersistenceIgnoreState=True in NSUserDefaults, which causes AppKit to
+    log a startup notice on modern macOS.
+
+    TODO: Remove once upstream pyglet drops the ApplePersistenceIgnoreState
+    workaround in pyglet/app/cocoa.py and PyTrek upgrades to that release.
+    """
+    if platform == THE_GREAT_MAC_PLATFORM:
+        from pyglet.libs.darwin.cocoapy import CFSTR
+        from pyglet.libs.darwin.cocoapy import ObjCClass
+
+        nsUserDefaultsClass: Any = ObjCClass(NS_USER_DEFAULTS_CLASS)
+        defaults:            Any = nsUserDefaultsClass.standardUserDefaults()
+        ignoreStateKey:      Any = CFSTR(MACOS_PERSISTENCE_KEY)
+        defaults.setBool_forKey_(False, ignoreStateKey)
+
+
 def main():
 
+    _disableMacOSPersistenceIgnoreState()
     arcadeWindow: Window   = Window(title=SCREEN_TITLE, width=SCREEN_WIDTH, height=SCREEN_HEIGHT, resizable=True)
     game:         PyTrekV2 = PyTrekV2()
 
