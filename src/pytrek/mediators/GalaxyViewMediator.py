@@ -92,7 +92,7 @@ class GalaxyViewMediator(metaclass=SingletonV3):
         Returns:  The quadrant grid
 
         """
-        quadrantGrid: GALAXY_GRID = GALAXY_GRID([QUADRANT_SECTORS([])])
+        quadrantGrid: GALAXY_GRID = GALAXY_GRID([])
 
         for y in range(GALAXY_ROWS):
             row: QUADRANT_SECTORS = QUADRANT_SECTORS([])
