@@ -26,6 +26,12 @@ from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
 DEFAULT_DIM_RGB_VALUE: PyTrekColor = PyTrekColor(r=20, g=40, b=75, alpha=160)
 
+# Canonical SST2K uses intime = 7.0 * game.length (7, 14, 28 stardates).
+# Because Computer.GALACTIC_TRAVEL_FACTOR = 10.0 scales inter-quadrant warp
+# distances (and thus warp travel time) by 10x in PyTrek, DEFAULT_GAME_LENGTH_FACTOR
+# is 70.0 (70, 140, 280 initial stardates) to preserve SST2K's travel-to-time ratio.
+DEFAULT_GAME_LENGTH_FACTOR: float = 70.0
+
 SECTION_LIMITS: ValueDescriptions = ValueDescriptions(
     {
         KeyName('maximumStars'):       ValueDescription(defaultValue='4',    deserializer=SecureConversions.secureInteger),
@@ -58,7 +64,7 @@ SECTION_GAME_LEVEL: ValueDescriptions = ValueDescriptions(
 
 SECTION_FACTORS: ValueDescriptions = ValueDescriptions(
     {
-        KeyName('gameLengthFactor'):                ValueDescription(defaultValue='64.0', deserializer=SecureConversions.secureFloat),
+        KeyName('gameLengthFactor'):                ValueDescription(defaultValue=str(DEFAULT_GAME_LENGTH_FACTOR), deserializer=SecureConversions.secureFloat),
         KeyName('starBaseExtender'):                ValueDescription(defaultValue='2.0',  deserializer=SecureConversions.secureFloat),
         KeyName('starBaseMultiplier'):              ValueDescription(defaultValue='3.0',  deserializer=SecureConversions.secureFloat),
         KeyName('minKlingonFiringInterval'):        ValueDescription(defaultValue='7',    deserializer=SecureConversions.secureInteger),

@@ -60,7 +60,7 @@ class QuadrantMediator(metaclass=SingletonV3):
     - Maintains and updates visual sprite lists for players, enemies, and bases.
     - Delegates weapons handling to specific sub-mediators for
         * Enterprise torpedoes
-        * Enterprise phaser
+        * Enterprise Phaser
         * Enemy torpedo systems.
     - Manages quadrant initialization including
         * Placing the Enterprise
@@ -111,7 +111,6 @@ class QuadrantMediator(metaclass=SingletonV3):
     def playerList(self) -> SpriteList:
         return self._playerList
 
-    # noinspection PyAttributeOutsideInit
     @playerList.setter
     def playerList(self, newValues: SpriteList):
         self._playerList = newValues
@@ -120,7 +119,6 @@ class QuadrantMediator(metaclass=SingletonV3):
     def klingonList(self) -> SpriteList:
         return self._klingonList
 
-    # noinspection PyAttributeOutsideInit
     @klingonList.setter
     def klingonList(self, newValues: SpriteList):
         self._klingonList     = newValues
@@ -129,7 +127,6 @@ class QuadrantMediator(metaclass=SingletonV3):
     def commanderList(self) -> SpriteList:
         return self._commanderList
 
-    # noinspection PyAttributeOutsideInit
     @commanderList.setter
     def commanderList(self, newValues: SpriteList):
         self._commanderList = newValues
@@ -138,7 +135,6 @@ class QuadrantMediator(metaclass=SingletonV3):
     def superCommanderList(self) -> SpriteList:
         return self._superCommanderList
 
-    # noinspection PyAttributeOutsideInit
     @superCommanderList.setter
     def superCommanderList(self, newValues: SpriteList):
         self._superCommanderList = newValues
@@ -201,7 +197,6 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._makeEnemySpriteLists(quadrant=quadrant)
         self._doDebugActions(quadrant=quadrant)
 
-    # noinspection PyUnusedLocal
     def handleMousePress(self, quadrant: Quadrant, arcadePoint: ArcadePoint, button: int, keyModifiers: int):
         pass
 
@@ -213,8 +208,8 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._ktm.draw()
         self._ctm.draw()
         self._stm.draw()
-        self._ptm.draw(quadrant=quadrant)
-        self._epm.draw(quadrant=quadrant)
+        self._ptm.draw()
+        self._epm.draw()
         if quadrant.hasPlanet:
             # quadrant.planet.draw()
             draw_sprite(quadrant.planet)
@@ -236,8 +231,8 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._ctm.update(quadrant=quadrant)
         self._ptm.update(quadrant=quadrant)
         self._stm.update(quadrant=quadrant)
-        self._epm.update(quadrant=quadrant)
-        if quadrant.klingonCount == 0 and quadrant.commanderCount == 0 and quadrant.commanderCount == 0:
+        self._epm.update()
+        if quadrant.klingonCount == 0 and quadrant.commanderCount == 0 and quadrant.superCommanderCount == 0:
             self._gameState.shipCondition = ShipCondition.Green
 
     def _updateQuadrant(self, quadrant):

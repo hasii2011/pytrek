@@ -4,23 +4,24 @@ from enum import Enum
 
 class GameType(Enum):
     """
-    Use for computations involving game difficulty and length
+    Canonical Super Star Trek (SST2K) game-length multipliers used to scale
+    initial enemy counts, quadrant clumping, and initial stardate allotments.
     """
-    Short  = 8
-    Medium = 16
-    Long   = 32
+    Short  = 1
+    Medium = 2
+    Long   = 4
 
     @classmethod
     def toEnum(cls, strValue: str) -> 'GameType':
 
         match strValue:
             case 'Short':
-                playerType: GameType = GameType.Short
+                gameType: GameType = GameType.Short
             case 'Medium':
-                playerType = GameType.Medium
+                gameType = GameType.Medium
             case 'Long':
-                playerType = GameType.Long
+                gameType = GameType.Long
             case _:
                 raise Exception(f'Bad enumeration {strValue}')
 
-        return playerType
+        return gameType

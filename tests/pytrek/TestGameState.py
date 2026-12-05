@@ -1,7 +1,15 @@
+
+from typing import Any
+from typing import Dict
+
+from json import dumps as jsonDumps
+from json import loads as jsonLoads
 from pathlib import Path
 from unittest import TestSuite
+from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
+from pytrek.Constants import DEPLETED_ENEMIES_REMAINING_TIME
 from pytrek.engine.ShipCondition import ShipCondition
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
@@ -11,8 +19,6 @@ from pytrek.model.Coordinates import Coordinates
 from tests.ProjectTestBase import ProjectTestBase
 
 from pytrek.GameState import GameState
-
-import json
 
 
 TEST_GAME_STATE: str = """
@@ -92,12 +98,12 @@ class TestGameState(ProjectTestBase):
         gState.currentQuadrantCoordinates = Coordinates(4, 4)
         gState.currentSectorCoordinates   = Coordinates(9, 9)
 
-        gameStateJson = json.dumps(gState.toJson(), indent=4)
+        gameStateJson: str = jsonDumps(gState.toJson(), indent=4)
 
         self.logger.info(f'{gameStateJson}')
 
-        self.logger.info("Decode JSON formatted Data")
-        gStateDict = json.loads(gameStateJson)
+        self.logger.info('Decode JSON formatted Data')
+        gStateDict: Dict[str, Any] = jsonLoads(gameStateJson)
         self.logger.info(f'{gStateDict}')
 
         self.logger.info(f'{ShipCondition("Green")=}')
@@ -126,7 +132,7 @@ class TestGameState(ProjectTestBase):
 
         gState: GameState = GameState()
 
-        gStateDict = json.loads(TEST_GAME_STATE)
+        gStateDict: Dict[str, Any] = jsonLoads(TEST_GAME_STATE)
 
         self.logger.info(f'{gStateDict}')
 
@@ -148,13 +154,42 @@ class TestGameState(ProjectTestBase):
 
         gState.saveState()
 
+    def testRecomputeRemainingGameTimeIncreasesAfterKill(self):
+
+        gState: GameState = GameState()
+        gState.remainingKlingons        = 10
+        gState.remainingCommanders      = 2
+        gState.remainingSuperCommanders = 0
+        gState.remainingGameTime        = 70.0
+
+        # Drain 10 stardates of travel before battle -> 60.0 stardates left
+        gState.consumeGameTime(elapsedTime=10.0)
+        self.assertAlmostEqual(60.0, gState.remainingGameTime, places=5)
+
+        # Initial drain rate = (10 + 2) + (4 * 2) = 20 -> remainingResources = 1200.0
+        # Destroying 1 Commander drops drain rate to (10 + 1) + (4 * 1) = 15 -> 1200 / 15 = 80.0
+        gState.remainingCommanders -= 1
+        gState.recomputeRemainingGameTime()
+        self.assertAlmostEqual(80.0, gState.remainingGameTime, places=5)
+
+    def testRecomputeRemainingGameTimeAllEnemiesDestroyed(self):
+
+        gState: GameState = GameState()
+        gState.remainingKlingons        = 1
+        gState.remainingCommanders      = 0
+        gState.remainingSuperCommanders = 0
+        gState.remainingGameTime        = 25.0
+
+        gState.remainingKlingons = 0
+        gState.recomputeRemainingGameTime()
+        self.assertEqual(DEPLETED_ENEMIES_REMAINING_TIME, gState.remainingGameTime)
+
 
 def suite() -> TestSuite:
-    import unittest
 
     testSuite: TestSuite = TestSuite()
 
-    testSuite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestGameState))
+    testSuite.addTest(defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestGameState))
 
     return testSuite
 

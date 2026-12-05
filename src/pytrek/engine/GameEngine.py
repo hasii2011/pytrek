@@ -107,7 +107,6 @@ class GameEngine(metaclass=SingletonV3):
         self.updateTime(elapsedTime=elapsedTime)
 
     def updateTimeAfterWarpTravel(self, travelDistance: float, warpFactor: float):
-        # noinspection SpellCheckingInspection
         """
         Updates both the operation time but the game clock
         Time = 10.0*dist/wfacsq;
@@ -127,21 +126,20 @@ class GameEngine(metaclass=SingletonV3):
 
     def updateTime(self, elapsedTime: float):
         """
-        oldTime      = self.stats.remainingGameTime
-        oldStarDate  = self.stats.starDate
+        Advances the stardate and depletes Federation resources over elapsedTime.
 
         Args:
-            elapsedTime:
+            elapsedTime: Stardates elapsed during the operation.
         """
-        self._gameState.starDate          = self._gameState.starDate + elapsedTime
-        self._gameState.remainingGameTime = self._gameState.remainingGameTime - elapsedTime
+        self._gameState.starDate = self._gameState.starDate + elapsedTime
+        self._gameState.consumeGameTime(elapsedTime=elapsedTime)
 
     def computeEnergyForQuadrantTravel(self, travelDistance: float) -> float:
         """
         power = 20.0 + 100.0*dist;
 
         Args:
-            travelDistance:  How far we travelled in the quadrant
+            travelDistance:  How far we traveled in the quadrant
 
         Returns: The energy necessary to do inter-quadrant travel
 
@@ -220,7 +218,6 @@ class GameEngine(metaclass=SingletonV3):
 
         return shieldHitData
 
-    # noinspection SpellCheckingInspection
     def computeHit(self, shooterPosition: Coordinates, targetPosition: Coordinates, klingonPower: float) -> float:
         """
          StarTrekScreen: Yowzah!  A dirty rotten Klingon at (7,7) took a shot at me (3,7)
@@ -282,7 +279,6 @@ class GameEngine(metaclass=SingletonV3):
         return hit
 
     def computeHitValueOnKlingon(self, enterprisePosition: Coordinates, klingonPosition: Coordinates, klingonPower: float) -> float:
-        # noinspection SpellCheckingInspection
         """
             bullseye = (15.0 - course)*0.5235988;
             r = (rand() + rand()) * 0.5 - 0.5;
@@ -325,8 +321,6 @@ class GameEngine(metaclass=SingletonV3):
 
     def degradeEnergyLevel(self, degradedTorpedoValue: float):
         """
-        printf("Hit %g energy %g\n", hit, energy);
-        energy -= hit;
 
         Args:
             degradedTorpedoValue: Value of torpedo hit after accounting for
@@ -346,7 +340,6 @@ class GameEngine(metaclass=SingletonV3):
             self._gameState.shieldEnergy = 0
             self._deviceManager.getDevice(DeviceType.Shields).setDeviceStatus(DeviceStatus.Down)
 
-    # noinspection PyAttributeOutsideInit
     def updateRealTimeClock(self, deltaTime: float):
         """
         Essentially our real time clock ticks every REAL_TIME_CLOCK_TICK second(s).  The
@@ -458,7 +451,7 @@ class GameEngine(metaclass=SingletonV3):
     def hitThem(self, distance: float, hit: float, enemyPower: float) -> float:
         # noinspection SpellCheckingInspection
         """
-        Register phaser hit on enemy
+        Register Phaser hit on enemy
 
         ```c
             dustfac = 0.9 + 0.01*Rand();
@@ -493,9 +486,11 @@ class GameEngine(metaclass=SingletonV3):
 
     def decrementEnemyCount(self, enemy: Enemy):
         """
-        Decrements the appropriate counter
+        Decrements the appropriate enemy counter and recomputes remaining game
+        time from the Federation resource pool (SST2K recompute()).
+
         Args:
-            enemy:  The enemy we just whacked
+            enemy: The enemy we just whacked.
         """
 
         if isinstance(enemy, Klingon) is True:
@@ -504,6 +499,8 @@ class GameEngine(metaclass=SingletonV3):
             self._gameState.remainingCommanders -= 1
         elif isinstance(enemy, SuperCommander):
             self._gameState.remainingSuperCommanders -= 1
+
+        self._gameState.recomputeRemainingGameTime()
 
     def isEnterpriseAdjacentToBase(self, shipPosition: Coordinates, basePosition: Coordinates) -> bool:
         """
@@ -533,7 +530,6 @@ class GameEngine(metaclass=SingletonV3):
         # self._gameState.lifeSupportReserves = self._gameSettings.initialLifeSupportReserves
 
     def _computeCourse(self, start: Coordinates, end: Coordinates) -> float:
-        # noinspection SpellCheckingInspection
         """
         These were original calculations;   Mine seem more correct.
 

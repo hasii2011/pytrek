@@ -34,15 +34,15 @@ from pytrek.settings.GameSettings import GameSettings
 
 class EnterprisePhaserMediator(BaseMediator):
     """
-    Handles phaser firing, damage calculations, visual rendering, and audio
-    feedback for the USS Enterprise's phaser weapons.
+    Handles Phaser firing, damage calculations, visual rendering, and audio
+    feedback for the USS Enterprise's Phaser weapons.
 
     This mediator:
-    - Preloads and coordinates phaser fire
-    - Manages the lifecycle, updating, and drawing of active phaser bolts.
-    - Resolves phaser firing targeting for all enemies within the current quadrant.
+    - Preloads and coordinates Phaser fire
+    - Manages the lifecycle, updating, and drawing of active Phaser bolts.
+    - Resolves Phaser firing targeting for all enemies within the current quadrant.
     - Calculates
-        * Distance-based phaser hit damage
+        * Distance-based Phaser hit damage
         * Updates enemy energy
         * Processes enemy destruction and removal from the quadrant.
     """
@@ -65,12 +65,10 @@ class EnterprisePhaserMediator(BaseMediator):
         self._phaserBolts: SpriteList = SpriteList()
         self._phaserFireTextures: TextureList = self._loadFirePhaserTextures()
 
-    # noinspection PyUnusedLocal
-    def draw(self, quadrant: Quadrant):
+    def draw(self):
         self._phaserBolts.draw()
 
-    # noinspection PyUnusedLocal
-    def update(self, quadrant: Quadrant):
+    def update(self):
         self._phaserBolts.update()
 
     def phaserFireTextures(self) -> TextureList:
@@ -132,17 +130,17 @@ class EnterprisePhaserMediator(BaseMediator):
         # textureList: TextureList = cast(TextureList, load_spritesheet(fqFileName, spriteWidth, spriteHeight, nColumns, tileCount))
 
         sheet: SpriteSheet = SpriteSheet(fqFileName)
-        textureList = cast(TextureList, sheet.get_texture_grid(
+        textureList = sheet.get_texture_grid(
             size=(spriteWidth, spriteHeight),
             columns=nColumns,
             count=tileCount
-        ))
+        )
 
-        return textureList
+        return TextureList(textureList)
 
     def _damageEnemy(self, enemy: Enemy, enterpriseCoordinates: Coordinates, phaserPower: float):
         """
-        Appropriately apply phaser damage to this agitator
+        Appropriately apply Phaser damage to this agitator
         Args:
             enemy:      The subversive who is trying to demolish us
             enterpriseCoordinates:  Where the patriot is in the quadrant

@@ -1,17 +1,18 @@
 
-from typing import NewType
-from typing import cast
 from typing import List
-
-from itertools import count
+from typing import cast
+from typing import NewType
 
 from logging import Logger
 from logging import getLogger
+
+from itertools import count
 
 from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import MAX_KLINGONS_PER_QUADRANT
 
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
@@ -25,6 +26,13 @@ from pytrek.GameState import GameState
 
 QuadrantRow = NewType('QuadrantRow', List[Quadrant])
 GalaxyGrid  = NewType('GalaxyGrid',  List[QuadrantRow])
+
+# SST2K quadrant clumping (klumper) and Commander placement constants:
+#   klumper = min(MAXKLQUAD, 0.25 * skill * (9.0 - length) + 1.0)
+KLUMPER_SKILL_SCALE:        float = 0.25
+KLUMPER_LENGTH_BASE:        float = 9.0
+KLUMPER_OFFSET:             float = 1.0
+LONE_COMMANDER_PROBABILITY: float = 0.25
 
 
 class Galaxy(metaclass=SingletonV3):
@@ -76,6 +84,13 @@ class Galaxy(metaclass=SingletonV3):
             self._gameState.remainingSuperCommanders = 0
         else:
             self.__placeSuperCommandersInGalaxy()
+
+        if (
+            gameSettings.noKlingons is True
+            or gameSettings.noCommanders is True
+            or gameSettings.noSuperCommanders is True
+        ):
+            self._gameState.syncRemainingResources()
 
     def updateGalaxy(self):
         """"""
@@ -220,41 +235,92 @@ class Galaxy(metaclass=SingletonV3):
         row: QuadrantRow = self.quadrants[coordinates.y]
         self._currentQuadrant = row[coordinates.x]
 
+    def _getQuadrantTotalEnemies(self, quadrant: Quadrant) -> int:
+        totalEnemies: int = quadrant.klingonCount + quadrant.commanderCount + quadrant.superCommanderCount
+        return totalEnemies
+
     def __placeKlingonsInGalaxy(self):
         """
+        Places ordinary Klingon battle cruisers into quadrants in squadrons
+        ('clumps') using canonical SST2K clumping rather than dropping 1 ship
+        at a time uniformly across all 100 quadrants:
+
+            klumper = min(MAXKLQUAD, 0.25 * skill * (9.0 - length) + 1.0)
+            klump   = min(krem, int((1.0 - r * r) * klumper))
+
+        Why clumping is used:
+            - Concentrates enemies into multi-ship tactical battlegrounds,
+              especially in Short games (length = 1 -> 9.0 - length = 8.0),
+              preventing tedious single-ship hide-and-seek across the 10x10 galaxy.
+            - Enforces MAX_KLINGONS_PER_QUADRANT (9) so the hundreds digit in
+              3-digit KBS sensor/chart codes never overflows into 4 digits.
         """
-        self.logger.debug(f'Placing {self._gameState.remainingKlingons} Klingons')
+        remainingToPlace: int   = self._gameState.remainingKlingons
+        skill:            int   = self._gameState.playerType.value
+        gameLength:       int   = self._gameState.gameType.value
+        rawKlumper:       float = (KLUMPER_SKILL_SCALE * skill * (KLUMPER_LENGTH_BASE - gameLength)) + KLUMPER_OFFSET
+        klumper:          float = min(float(MAX_KLINGONS_PER_QUADRANT), rawKlumper)
 
-        for x in range(self._gameState.remainingKlingons):
+        self.logger.debug(f'Placing {remainingToPlace} Klingons with klumper={klumper}')
 
-            coordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
+        while remainingToPlace > 0:
+            randomVal: float = self._intelligence.rand()
+            klump:     int   = int((1.0 - (randomVal * randomVal)) * klumper)
+            if klump <= 0:
+                continue
+            if klump > remainingToPlace:
+                klump = remainingToPlace
 
-            if self._gameSettings.collectKlingonQuadrantCoordinates is True:
-                self._debugKlingonQuadrants.append(coordinates)
+            while True:
+                coordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
+                quadrant:    Quadrant    = self.getQuadrant(coordinates)
+                projectedEnemies: int    = self._getQuadrantTotalEnemies(quadrant=quadrant) + klump
+                if quadrant.hasSuperNova is False and projectedEnemies <= MAX_KLINGONS_PER_QUADRANT:
+                    break
 
-            quadrant: Quadrant = self.getQuadrant(coordinates)
+            for clumpIdx in range(klump):
+                if self._gameSettings.collectKlingonQuadrantCoordinates is True:
+                    self._debugKlingonQuadrants.append(coordinates)
+                quadrant.addKlingon()
 
-            quadrant.addKlingon()
+            remainingToPlace -= klump
 
         if self._gameSettings.printKlingonPlacement is True:
             self.__debugPrintKlingonPlacement()
 
     def __placeCommandersInGalaxy(self):
         """
+        Places Klingon Commanders using canonical SST2K rules:
+            - At most 1 Commander per quadrant.
+            - Total Klingon-empire ships in the quadrant cannot exceed MAX_KLINGONS_PER_QUADRANT (9).
+            - Commanders prefer joining quadrants that already contain ordinary Klingons
+              (75% preference, 25% chance of an isolated Commander).
         """
-        for x in range(self._gameState.remainingCommanders):
-            coordinates = self._intelligence.generateQuadrantCoordinates()
-            quadrant    = self.getQuadrant(coordinates)
+        for cmdrIdx in range(self._gameState.remainingCommanders):
+            while True:
+                coordinates:  Coordinates = self._intelligence.generateQuadrantCoordinates()
+                quadrant:     Quadrant    = self.getQuadrant(coordinates)
+                totalEnemies: int         = self._getQuadrantTotalEnemies(quadrant=quadrant)
+                if quadrant.hasSuperNova is True:
+                    continue
+                if quadrant.commanderCount > 0 or totalEnemies >= MAX_KLINGONS_PER_QUADRANT:
+                    continue
+                if quadrant.klingonCount > 0 or self._intelligence.rand() < LONE_COMMANDER_PROBABILITY:
+                    break
             quadrant.addCommander()
 
     def __placeSuperCommandersInGalaxy(self):
         """
+        Places the Super Commander in a valid quadrant without exceeding
+        MAX_KLINGONS_PER_QUADRANT (9).
         """
-        for x in range(self._gameState.remainingSuperCommanders):
-            coordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
-            # if self._gameSettings.debugCollectSuperCommanderQuadrantCoordinates is True:
-            #     self._debugSuperCommanderQuadrants.append(coordinates)
-            quadrant    = self.getQuadrant(coordinates)
+        for scIdx in range(self._gameState.remainingSuperCommanders):
+            while True:
+                coordinates:  Coordinates = self._intelligence.generateQuadrantCoordinates()
+                quadrant:     Quadrant    = self.getQuadrant(coordinates)
+                totalEnemies: int         = self._getQuadrantTotalEnemies(quadrant=quadrant)
+                if quadrant.hasSuperNova is False and totalEnemies < MAX_KLINGONS_PER_QUADRANT:
+                    break
             quadrant.addSuperCommander()
 
     def __debugPrintKlingonPlacement(self):

@@ -65,8 +65,7 @@ class EnterpriseTorpedoMediator(MissesMediator):
     def torpedoExplosionTextures(self) -> TextureList:
         return self._torpedoExplosionTextures
 
-    # noinspection PyUnusedLocal
-    def draw(self, quadrant: Quadrant):
+    def draw(self):
         self._torpedoes.draw()
         self._explosions.draw()
         self._misses.draw()
@@ -136,7 +135,7 @@ class EnterpriseTorpedoMediator(MissesMediator):
 
         enterprise: Enterprise = quadrant.enterprise
         for badGuy in enemies:
-            enemy: Enemy = cast(Enemy, badGuy)
+            enemy: Enemy = badGuy
             if enemy.power > 0:
                 expendedTorpedoes: List[Sprite] = check_for_collision_with_list(sprite=enemy, sprite_list=self._torpedoes)
 
@@ -257,16 +256,5 @@ class EnterpriseTorpedoMediator(MissesMediator):
 
             self._decrementAppropriateEnemyCount(enemy)
 
-    def _decrementAppropriateEnemyCount(self, enemy):
-        from pytrek.gui.gamepieces.klingon.Klingon import Klingon
-        from pytrek.gui.gamepieces.commander.Commander import Commander
-        from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
-
-        if isinstance(enemy, Klingon):
-            self._gameState.remainingKlingons -= 1
-        elif isinstance(enemy, Commander):
-            self._gameState.remainingCommanders -= 1
-        elif isinstance(enemy, SuperCommander):
-            self._gameState.remainingSuperCommanders -= 1
-        else:
-            assert False, f'Unknown enemy type: {enemy.id}'
+    def _decrementAppropriateEnemyCount(self, enemy: Enemy):
+        self._gameEngine.decrementEnemyCount(enemy=enemy)

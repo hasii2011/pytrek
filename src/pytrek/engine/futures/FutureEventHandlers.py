@@ -177,6 +177,7 @@ class FutureEventHandlers:
             message = f'{len(enemies)} {enemyName} destroyed'
 
         if enemyCount > 0:
+            self._gameState.recomputeRemainingGameTime()
             self.logger.debug(f'{message}')
             self._messageConsole.displayMessage(message)
 

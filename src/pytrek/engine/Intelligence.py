@@ -1,9 +1,9 @@
 
 from typing import List
 
+from logging import DEBUG
 from logging import Logger
 from logging import getLogger
-from logging import DEBUG
 
 from collections import namedtuple
 
@@ -18,9 +18,11 @@ from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import MAX_COMMANDERS
 from pytrek.Constants import MINIMUM_SAFE_WARP_FACTOR
 from pytrek.Constants import QUADRANT_COLUMNS
 from pytrek.Constants import QUADRANT_ROWS
+from pytrek.Constants import SST_BASE_TIME_FACTOR
 
 from pytrek.engine.Direction import Direction
 from pytrek.engine.GameType import GameType
@@ -39,6 +41,15 @@ from pytrek.settings.GameSettings import GameSettings
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
 TractorBeamComputation = namedtuple('TractorBeamComputation', 'warpFactor, distance, wSquared')
+
+# SST2K Klingon and Commander generation formula factors:
+#   inkling = int(2.0 * intime * ((skill + 1 - 2.0 * rand()) * skill * 0.1 + 0.15))
+#   incom   = min(MAXCMDR, int(skill + 0.0625 * inkling * rand()))
+KLINGON_TIME_MULTIPLIER: float = 2.0
+KLINGON_RANDOM_FACTOR:   float = 2.0
+KLINGON_SKILL_SCALE:     float = 0.1
+KLINGON_BASE_OFFSET:     float = 0.15
+COMMANDER_KLINGON_RATIO: float = 0.0625
 
 
 class Intelligence(metaclass=SingletonV3):
@@ -102,78 +113,76 @@ class Intelligence(metaclass=SingletonV3):
         return Coordinates(x, y)
 
     def generateInitialGameTime(self) -> float:
-        """"""
+        """
+        Computes the initial stardate allotment for the mission.
+
+        Note:
+            Canonical SST2K sets intime = 7.0 * game.length (7, 14, 28 stardates).
+            Because Computer.GALACTIC_TRAVEL_FACTOR = 10.0 scales inter-quadrant
+            warp distances (and thus warp travel time) by 10x in PyTrek, the
+            default gameLengthFactor is 70.0 (yielding 70, 140, 280 initial
+            stardates) to preserve SST2K's travel-to-time proportions.
+        """
         if self.logger.level == DEBUG:
-            msg = (
-                f"Game Length factor: '{self._gameSettings.gameLengthFactor}' "
-                f"GameType: '{self._gameSettings.gameType}' "
-                f" GameTypeValue: '{self._gameSettings.gameType.value}'"
+            msg: str = (
+                f'Game Length factor: {self._gameSettings.gameLengthFactor} '
+                f'GameType: {self._gameSettings.gameType} '
+                f'GameTypeValue: {self._gameSettings.gameType.value}'
             )
             self.logger.debug(msg)
-        remainingGameTime = self._gameSettings.gameLengthFactor * self._gameSettings.gameType.value
+        remainingGameTime: float = self._gameSettings.gameLengthFactor * self._gameSettings.gameType.value
         return remainingGameTime
 
-    # noinspection SpellCheckingInspection
     def generateInitialKlingonCount(self, gameType: GameType, playerType: PlayerType) -> int:
         """
-        ```python
-        private double dremkl = 2.0*intime*((skill+1 - 2*Intelligence.Rand())*skill*0.1+0.15);
+        Generates the initial count of ordinary Klingon battle cruisers using
+        canonical SST2K scaling:
 
-        public int myRemainingKlingons = (int) Math.round(dremkl);
-        self.remainingKlingons = ((2.0 * self.remainingGameTime) * (self.skill.value + 1)) - (2 * nextNum) * (self.skill.value * 0.1) + 0.15
+            intime  = 7.0 * game.length
+            inkling = int(2.0 * intime * ((skill + 1 - 2 * rand()) * skill * 0.1 + 0.15))
 
-        // Determine the initial values of klingons.
-        // Values are different for Wglxy variation because the small variation option
-        // is usually set. That narrows the range low-high of k counts.
-
-        game.state.remtime = 7.0 * game.length;
-        game.intime = game.state.remtime;
-
-        int rFactor = 2;
-        double mOffset = 0.15d;
-        if ((game.options & OPTION_SMALL_VARIANCE_IN_K) != 0) {
-           rFactor = 1;
-           mOffset = 0.20d;
-        }
-        game.state.nscrem = game.inscom = (game.skill > SKILL_FAIR ? 1 : 0);
-        game.state.remkl = game.inkling = (int) Math.round (2.0*game.intime
-                                                   * (game.skill+1 - rFactor*tk.rand ())
-                                                   * game.skill*0.1 + mOffset);
-        ```
+        Note:
+            - Uses SST_BASE_TIME_FACTOR (7.0) * gameType.value (1, 2, 4) so enemy
+              counts are not inflated by PyTrek's 10x warp-distance factor.
+            - Keeps + 0.15 inside the outer parentheses so Novice games always
+              spawn at least 2 ordinary Klingons.
+            - Returns ordinary Klingons directly; Commanders and the Super
+              Commander are tracked separately rather than subtracted from this count.
         """
-
-        rFactor: int   = 2
-        mOffset: float = 0.20
-        skill:   int   = playerType.value
-        remTime: float = 7.0 * gameType.value
-
-        remainingKlingons: float = 2.0 * remTime * (skill + 1 - rFactor * self.rand()) * skill * 0.1 + mOffset
-
-        remainingKlingons = round(remainingKlingons)
+        skill:            int   = playerType.value
+        inTime:           float = SST_BASE_TIME_FACTOR * gameType.value
+        ordinaryKlingons: int   = int(
+            KLINGON_TIME_MULTIPLIER
+            * inTime
+            * (((skill + 1 - (KLINGON_RANDOM_FACTOR * self.rand())) * skill * KLINGON_SKILL_SCALE) + KLINGON_BASE_OFFSET)
+        )
 
         if self.logger.level == DEBUG:
-            message = (
-                f"PlayerType: '{playerType} "
-                f"GameType '{gameType}' "
-                f"klingonCount: '{str(remainingKlingons)}'"
+            message: str = (
+                f'PlayerType: {playerType} '
+                f'GameType: {gameType} '
+                f'klingonCount: {ordinaryKlingons}'
             )
             self.logger.info(message)
 
-        return int(remainingKlingons)
+        return ordinaryKlingons
 
-    # noinspection SpellCheckingInspection
     def generateInitialCommanderCount(self, playerType: PlayerType, generatedKlingons: int) -> int:
         """
-        incom = skill + 0.0625*inkling*Rand();
+        Generates the initial count of Klingon Commanders using canonical SST2K scaling:
 
-        Returns:  Klingon Commander Count
+            incom = min(MAXCMDR, int(skill + 0.0625 * inkling * rand()))
+
+        Args:
+            playerType:        The player's skill level (1..5).
+            generatedKlingons: The initial ordinary Klingon count (inkling).
+
+        Returns:
+            Klingon Commander count in the range [skill .. MAX_COMMANDERS].
         """
-        commanderCount = playerType.value * 0.0625 * generatedKlingons * self.rand()
-        commanderCount = round(commanderCount)
+        rawCommanderCount: int = int(playerType.value + (COMMANDER_KLINGON_RATIO * generatedKlingons * self.rand()))
+        commanderCount:    int = min(MAX_COMMANDERS, rawCommanderCount)
 
-        if commanderCount == 0:
-            commanderCount = 1
-            self.logger.info(f'Manually generated a single commander')
         return commanderCount
 
     def generateInitialStarDate(self) -> int:

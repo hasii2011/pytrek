@@ -5,8 +5,12 @@ from typing import cast
 from itertools import count
 
 from unittest import TestSuite
+from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
+from pytrek.Constants import GALAXY_COLUMNS
+from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import MAX_KLINGONS_PER_QUADRANT
 from pytrek.settings.GameSettings import GameSettings
 from pytrek.GameState import GameState
 
@@ -107,12 +111,42 @@ class TestGalaxy(ProjectTestBase):
                 self.assertTrue(True, 'We will say we passed')
                 break
 
+    def testQuadrantEnemyCapAndCommanderUniqueness(self):
+
+        totalPlacedKlingons:        int = 0
+        totalPlacedCommanders:      int = 0
+        totalPlacedSuperCommanders: int = 0
+
+        for rowIdx in range(GALAXY_ROWS):
+            for colIdx in range(GALAXY_COLUMNS):
+                coords:       Coordinates = Coordinates(x=colIdx, y=rowIdx)
+                quadrant:     Quadrant    = self._galaxy.getQuadrant(quadrantCoordinates=coords)
+                totalEnemies: int         = (
+                    quadrant.klingonCount + quadrant.commanderCount + quadrant.superCommanderCount
+                )
+                self.assertLessEqual(
+                    totalEnemies,
+                    MAX_KLINGONS_PER_QUADRANT,
+                    f'Quadrant {coords} exceeded MAX_KLINGONS_PER_QUADRANT'
+                )
+                self.assertLessEqual(
+                    quadrant.commanderCount,
+                    1,
+                    f'Quadrant {coords} has multiple Commanders'
+                )
+                totalPlacedKlingons        += quadrant.klingonCount
+                totalPlacedCommanders      += quadrant.commanderCount
+                totalPlacedSuperCommanders += quadrant.superCommanderCount
+
+        self.assertEqual(self._gameState.remainingKlingons, totalPlacedKlingons)
+        self.assertEqual(self._gameState.remainingCommanders, totalPlacedCommanders)
+        self.assertEqual(self._gameState.remainingSuperCommanders, totalPlacedSuperCommanders)
+
 
 def suite() -> TestSuite:
-    import unittest
 
     testSuite: TestSuite = TestSuite()
-    testSuite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestGalaxy))
+    testSuite.addTest(defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestGalaxy))
 
     return testSuite
 

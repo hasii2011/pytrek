@@ -8,9 +8,7 @@ from arcade.types import PointList
 from arcade import Sprite
 from arcade import SpriteList
 
-# noinspection PyPackageRequirements
 from shapely.geometry import LineString
-# noinspection PyPackageRequirements
 from shapely.geometry import Polygon
 
 from pytrek.GameState import GameState

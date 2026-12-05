@@ -1,7 +1,7 @@
 
+from typing import List
 from typing import cast
 from typing import Callable
-from typing import List
 
 from itertools import count
 
@@ -10,8 +10,10 @@ from statistics import mean
 from statistics import mode
 
 from unittest import TestSuite
+from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
+from pytrek.Constants import MAX_COMMANDERS
 from pytrek.GameState import GameState
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.GameType import GameType
@@ -22,6 +24,7 @@ from pytrek.gui.gamepieces.PlanetType import PlanetType
 
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.DataTypes import LRScanCoordinatesList
+from pytrek.settings.GameSettings import DEFAULT_GAME_LENGTH_FACTOR
 from pytrek.settings.GameSettings import GameSettings
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
@@ -30,14 +33,15 @@ from tests.ProjectTestBase import ProjectTestBase
 ComputeCallBack = Callable[[PlayerType], float]
 
 
+EXPECTED_SHORT_GAME_LENGTH:  float = 70.0
+EXPECTED_MEDIUM_GAME_LENGTH: float = 140.0
+EXPECTED_LONG_GAME_LENGTH:   float = 280.0
+
+
 class TestIntelligence(ProjectTestBase):
 
     DEFAULT_GAME_LENGTH: float  = 210.00
     DEFAULT_AVERAGE:     float  = 7.0
-
-    EXPECTED_SHORT_GAME_LENGTH:  int = 512
-    EXPECTED_LONG_GAME_LENGTH:   int = 2048
-    EXPECTED_MEDIUM_GAME_LENGTH: int = 1024
 
     MAX_STAR_DATE_CALLS:          int = 7
     MAX_COORDINATES_COUNT:        int = 8
@@ -72,15 +76,19 @@ class TestIntelligence(ProjectTestBase):
         self._gameState:    GameState    = GameState()
         self.smarty:        Intelligence = Intelligence()
 
-        self._savePlayerType: PlayerType = self._gameSettings.playerType
-        self._saveGameType:   GameType   = self._gameSettings.gameType
+        self._savePlayerType:       PlayerType = self._gameSettings.playerType
+        self._saveGameType:         GameType   = self._gameSettings.gameType
+        self._saveGameLengthFactor: float      = self._gameSettings.gameLengthFactor
+
+        self._gameSettings.gameLengthFactor = DEFAULT_GAME_LENGTH_FACTOR
 
         self._powerTestPlayerType: PlayerType = cast(PlayerType, None)
 
     def tearDown(self):
         super().tearDown()
-        self._gameSettings.playerType = self._savePlayerType
-        self._gameSettings.gameType   = self._saveGameType
+        self._gameSettings.playerType       = self._savePlayerType
+        self._gameSettings.gameType         = self._saveGameType
+        self._gameSettings.gameLengthFactor = self._saveGameLengthFactor
 
     def testDetermineIfWarpEngineAreDamaged(self):
         """
@@ -114,7 +122,7 @@ class TestIntelligence(ProjectTestBase):
 
         medianCount: float = self._runKlingonCountTest(gameType=GameType.Short, playerType=PlayerType.Novice)
 
-        ans: bool = (medianCount >= 9.0) and (medianCount < 20.0)
+        ans: bool = (medianCount >= 2.0) and (medianCount <= 4.0)
 
         self.assertTrue(ans, f'We are not in range: {medianCount=}')
 
@@ -122,7 +130,7 @@ class TestIntelligence(ProjectTestBase):
 
         medianCount: float = self._runKlingonCountTest(gameType=GameType.Long, playerType=PlayerType.Emeritus)
 
-        ans: bool = (medianCount > 1050.0) and (medianCount < 1300.0)
+        ans: bool = (medianCount >= 135.0) and (medianCount <= 165.0)
 
         self.assertTrue(ans, f'We are not in range: {medianCount=}')
 
@@ -130,9 +138,30 @@ class TestIntelligence(ProjectTestBase):
 
         medianCount: float = self._runKlingonCountTest(gameType=GameType.Medium, playerType=PlayerType.Good)
 
-        ans: bool = (medianCount > 150.0) and (medianCount < 250.0)
+        ans: bool = (medianCount >= 24.0) and (medianCount <= 34.0)
 
         self.assertTrue(ans, f'We are not in range: {medianCount=}')
+
+    def testGenerateInitialKlingonCountNeverZeroOrNegative(self):
+
+        for gameType in GameType:
+            for playerType in PlayerType:
+                for loopIdx in range(100):
+                    klingonCount: int = self.smarty.generateInitialKlingonCount(gameType=gameType, playerType=playerType)
+                    self.assertGreaterEqual(klingonCount, 2, f'Too few Klingons for {gameType} {playerType}')
+
+    def testGenerateInitialCommanderCountBounds(self):
+
+        for gameType in GameType:
+            for playerType in PlayerType:
+                for loopIdx in range(100):
+                    klingonCount:   int = self.smarty.generateInitialKlingonCount(gameType=gameType, playerType=playerType)
+                    commanderCount: int = self.smarty.generateInitialCommanderCount(
+                        playerType=playerType,
+                        generatedKlingons=klingonCount
+                    )
+                    self.assertGreaterEqual(commanderCount, playerType.value, f'Below skill floor for {playerType}')
+                    self.assertLessEqual(commanderCount, MAX_COMMANDERS, f'Exceeded MAX_COMMANDERS for {playerType}')
 
     def testGetGameInitialTimeShort(self):
         """"""
@@ -140,10 +169,10 @@ class TestIntelligence(ProjectTestBase):
 
         settings.gameType = GameType.Short
 
-        gameTime = self.smarty.generateInitialGameTime()
+        gameTime: float = self.smarty.generateInitialGameTime()
 
-        self.assertIsNotNone(gameTime, "I need some time value back")
-        self.assertEqual(TestIntelligence.EXPECTED_SHORT_GAME_LENGTH, gameTime, "Looks like game length factor changed")
+        self.assertIsNotNone(gameTime, 'I need some time value back')
+        self.assertEqual(EXPECTED_SHORT_GAME_LENGTH, gameTime, 'Looks like game length factor changed')
 
     def testGetInitialGameTimeLong(self):
         """"""
@@ -151,10 +180,10 @@ class TestIntelligence(ProjectTestBase):
 
         settings.gameType = GameType.Long
 
-        gameTime = self.smarty.generateInitialGameTime()
+        gameTime: float = self.smarty.generateInitialGameTime()
 
-        self.assertIsNotNone(gameTime, "I need some time value back")
-        self.assertEqual(TestIntelligence.EXPECTED_LONG_GAME_LENGTH, gameTime, "Looks like game length factor changed")
+        self.assertIsNotNone(gameTime, 'I need some time value back')
+        self.assertEqual(EXPECTED_LONG_GAME_LENGTH, gameTime, 'Looks like game length factor changed')
 
     def testGetInitialGameTimeMedium(self):
         """"""
@@ -162,10 +191,10 @@ class TestIntelligence(ProjectTestBase):
 
         settings.gameType = GameType.Medium
 
-        gameTime = self.smarty.generateInitialGameTime()
+        gameTime: float = self.smarty.generateInitialGameTime()
 
-        self.assertIsNotNone(gameTime, "I need some time value back")
-        self.assertEqual(TestIntelligence.EXPECTED_MEDIUM_GAME_LENGTH, gameTime, "Looks like game length factor changed")
+        self.assertIsNotNone(gameTime, 'I need some time value back')
+        self.assertEqual(EXPECTED_MEDIUM_GAME_LENGTH, gameTime, 'Looks like game length factor changed')
 
     def testGetInitialStarDate(self):
 
@@ -541,7 +570,7 @@ class TestIntelligence(ProjectTestBase):
         )
         self.logger.info(statsStr)
 
-        ans: bool = (medianStatistic > 21.0) and (medianStatistic < 526.0)
+        ans: bool = (medianStatistic > 7.0) and (medianStatistic < 45.0)
         self.assertTrue(ans, f'We are not in range: {medianStatistic=}')
 
     def testComputeBaseDestroyedInterval(self):
@@ -630,10 +659,8 @@ class TestIntelligence(ProjectTestBase):
 
 def suite() -> TestSuite:
 
-    import unittest
-
     testSuite: TestSuite = TestSuite()
-    testSuite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestIntelligence))
+    testSuite.addTest(defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestIntelligence))
 
     return testSuite
 
