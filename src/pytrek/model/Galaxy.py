@@ -26,13 +26,13 @@ from pytrek.GameState import GameState
 
 QuadrantRow = NewType('QuadrantRow', List[Quadrant])
 GalaxyGrid  = NewType('GalaxyGrid',  List[QuadrantRow])
+type OptionalCoordinates = Coordinates | None
 
-# SST2K quadrant clumping (klumper) and Commander placement constants:
+# SST2K quadrant clumping (klumper) formula constants:
 #   klumper = min(MAXKLQUAD, 0.25 * skill * (9.0 - length) + 1.0)
-KLUMPER_SKILL_SCALE:        float = 0.25
-KLUMPER_LENGTH_BASE:        float = 9.0
-KLUMPER_OFFSET:             float = 1.0
-LONE_COMMANDER_PROBABILITY: float = 0.25
+KLUMPER_SKILL_SCALE: float = 0.25
+KLUMPER_LENGTH_BASE: float = 9.0
+KLUMPER_OFFSET:      float = 1.0
 
 
 class Galaxy(metaclass=SingletonV3):
@@ -101,7 +101,6 @@ class Galaxy(metaclass=SingletonV3):
 
     @currentQuadrant.setter
     def currentQuadrant(self, quadrant: Quadrant):
-        # noinspection PyAttributeOutsideInit
         self._currentQuadrant = quadrant
 
     def getStarBaseCoordinates(self) -> Coordinates:
@@ -116,7 +115,7 @@ class Galaxy(metaclass=SingletonV3):
         maxStarbaseSearches: int = self._gameSettings.maxStarbaseSearches
         for x in count():
             if x > maxStarbaseSearches:
-                linearSearchCoordinates: Coordinates = self._starBaseLinearSearch()
+                linearSearchCoordinates: OptionalCoordinates = self._starBaseLinearSearch()
                 if linearSearchCoordinates is None:
                     self.logger.info(f'Really? there are no StarBase`s')
                     break
@@ -152,7 +151,7 @@ class Galaxy(metaclass=SingletonV3):
 
         return quadrant
 
-    def _starBaseLinearSearch(self) -> Coordinates:
+    def _starBaseLinearSearch(self) -> OptionalCoordinates:
 
         self.logger.info(f'Starbase linear search initialized')
         for y in range(GALAXY_ROWS):
@@ -162,7 +161,7 @@ class Galaxy(metaclass=SingletonV3):
                 if quadrant.hasStarBase:
                     return quadrant.coordinates
 
-        return cast(Coordinates, None)      # noqa
+        return None
 
     def _createGalaxy(self):
 
@@ -294,8 +293,9 @@ class Galaxy(metaclass=SingletonV3):
             - At most 1 Commander per quadrant.
             - Total Klingon-empire ships in the quadrant cannot exceed MAX_KLINGONS_PER_QUADRANT (9).
             - Commanders prefer joining quadrants that already contain ordinary Klingons
-              (75% preference, 25% chance of an isolated Commander).
+              (controlled by gameSettings.loneCommanderProbability, default 0.25).
         """
+        loneCommanderProbability: float = self._gameSettings.loneCommanderProbability
         for cmdrIdx in range(self._gameState.remainingCommanders):
             while True:
                 coordinates:  Coordinates = self._intelligence.generateQuadrantCoordinates()
@@ -305,7 +305,7 @@ class Galaxy(metaclass=SingletonV3):
                     continue
                 if quadrant.commanderCount > 0 or totalEnemies >= MAX_KLINGONS_PER_QUADRANT:
                     continue
-                if quadrant.klingonCount > 0 or self._intelligence.rand() < LONE_COMMANDER_PROBABILITY:
+                if quadrant.klingonCount > 0 or self._intelligence.rand() < loneCommanderProbability:
                     break
             quadrant.addCommander()
 
@@ -329,6 +329,5 @@ class Galaxy(metaclass=SingletonV3):
         for y in range(GALAXY_ROWS):
             quadRow = self.quadrants[y]
             for x in range(GALAXY_COLUMNS):
-                quadrant = cast(Quadrant, quadRow[x])
-                # quadrant: Quadrant = cast(Quadrant, quadrant)
+                quadrant: Quadrant = quadRow[x]
                 self.logger.debug(f'Quadrant({x},{y}) Klingon Count: {quadrant.klingonCount}')

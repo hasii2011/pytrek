@@ -21,24 +21,24 @@ from pytrek.gui.Common import PyTrekColor
 
 from pytrek.model.Coordinates import Coordinates
 
+from pytrek.settings.Defaults import DEFAULT_COMMANDER_KLINGON_RATIO
+from pytrek.settings.Defaults import DEFAULT_COMMANDER_RESOURCE_MULTIPLIER
+from pytrek.settings.Defaults import DEFAULT_DIM_RGB_VALUE
+from pytrek.settings.Defaults import DEFAULT_GAME_LENGTH_FACTOR
+from pytrek.settings.Defaults import DEFAULT_LONE_COMMANDER_PROBABILITY
+from pytrek.settings.Defaults import DEFAULT_MAXIMUM_COMMANDERS
+from pytrek.settings.Defaults import DEFAULT_SST_BASE_TIME_FACTOR
 from pytrek.settings.SoundVolume import SoundVolume
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
-DEFAULT_DIM_RGB_VALUE: PyTrekColor = PyTrekColor(r=20, g=40, b=75, alpha=160)
-
-# Canonical SST2K uses intime = 7.0 * game.length (7, 14, 28 stardates).
-# Because Computer.GALACTIC_TRAVEL_FACTOR = 10.0 scales inter-quadrant warp
-# distances (and thus warp travel time) by 10x in PyTrek, DEFAULT_GAME_LENGTH_FACTOR
-# is 70.0 (70, 140, 280 initial stardates) to preserve SST2K's travel-to-time ratio.
-DEFAULT_GAME_LENGTH_FACTOR: float = 70.0
-
 SECTION_LIMITS: ValueDescriptions = ValueDescriptions(
     {
-        KeyName('maximumStars'):       ValueDescription(defaultValue='4',    deserializer=SecureConversions.secureInteger),
-        KeyName('minimumStarBases'):   ValueDescription(defaultValue='2',    deserializer=SecureConversions.secureInteger),
-        KeyName('maximumStarBases'):   ValueDescription(defaultValue='5',    deserializer=SecureConversions.secureInteger),
-        KeyName('maximumPlanets'):     ValueDescription(defaultValue='10',   deserializer=SecureConversions.secureInteger),
-        KeyName('defaultFullShields'): ValueDescription(defaultValue='2500', deserializer=SecureConversions.secureInteger),
+        KeyName('maximumStars'):       ValueDescription(defaultValue='4',                             deserializer=SecureConversions.secureInteger),
+        KeyName('minimumStarBases'):   ValueDescription(defaultValue='2',                             deserializer=SecureConversions.secureInteger),
+        KeyName('maximumStarBases'):   ValueDescription(defaultValue='5',                             deserializer=SecureConversions.secureInteger),
+        KeyName('maximumPlanets'):     ValueDescription(defaultValue='10',                            deserializer=SecureConversions.secureInteger),
+        KeyName('maximumCommanders'):  ValueDescription(defaultValue=str(DEFAULT_MAXIMUM_COMMANDERS), deserializer=SecureConversions.secureInteger),
+        KeyName('defaultFullShields'): ValueDescription(defaultValue='2500',                          deserializer=SecureConversions.secureInteger),
     }
 )
 
@@ -64,7 +64,11 @@ SECTION_GAME_LEVEL: ValueDescriptions = ValueDescriptions(
 
 SECTION_FACTORS: ValueDescriptions = ValueDescriptions(
     {
-        KeyName('gameLengthFactor'):                ValueDescription(defaultValue=str(DEFAULT_GAME_LENGTH_FACTOR), deserializer=SecureConversions.secureFloat),
+        KeyName('gameLengthFactor'):                ValueDescription(defaultValue=str(DEFAULT_GAME_LENGTH_FACTOR),            deserializer=SecureConversions.secureFloat),
+        KeyName('sstBaseTimeFactor'):               ValueDescription(defaultValue=str(DEFAULT_SST_BASE_TIME_FACTOR),          deserializer=SecureConversions.secureFloat),
+        KeyName('commanderKlingonRatio'):           ValueDescription(defaultValue=str(DEFAULT_COMMANDER_KLINGON_RATIO),       deserializer=SecureConversions.secureFloat),
+        KeyName('commanderResourceMultiplier'):     ValueDescription(defaultValue=str(DEFAULT_COMMANDER_RESOURCE_MULTIPLIER), deserializer=SecureConversions.secureInteger),
+        KeyName('loneCommanderProbability'):        ValueDescription(defaultValue=str(DEFAULT_LONE_COMMANDER_PROBABILITY),    deserializer=SecureConversions.secureFloat),
         KeyName('starBaseExtender'):                ValueDescription(defaultValue='2.0',  deserializer=SecureConversions.secureFloat),
         KeyName('starBaseMultiplier'):              ValueDescription(defaultValue='3.0',  deserializer=SecureConversions.secureFloat),
         KeyName('minKlingonFiringInterval'):        ValueDescription(defaultValue='7',    deserializer=SecureConversions.secureInteger),

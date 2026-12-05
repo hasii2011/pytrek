@@ -13,7 +13,6 @@ from unittest import TestSuite
 from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
-from pytrek.Constants import MAX_COMMANDERS
 from pytrek.GameState import GameState
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.GameType import GameType
@@ -24,7 +23,7 @@ from pytrek.gui.gamepieces.PlanetType import PlanetType
 
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.DataTypes import LRScanCoordinatesList
-from pytrek.settings.GameSettings import DEFAULT_GAME_LENGTH_FACTOR
+from pytrek.settings.Defaults import DEFAULT_GAME_LENGTH_FACTOR
 from pytrek.settings.GameSettings import GameSettings
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
@@ -82,7 +81,7 @@ class TestIntelligence(ProjectTestBase):
 
         self._gameSettings.gameLengthFactor = DEFAULT_GAME_LENGTH_FACTOR
 
-        self._powerTestPlayerType: PlayerType = cast(PlayerType, None)
+        self._powerTestPlayerType: PlayerType = cast(PlayerType, None)  # noqa
 
     def tearDown(self):
         super().tearDown()
@@ -152,6 +151,7 @@ class TestIntelligence(ProjectTestBase):
 
     def testGenerateInitialCommanderCountBounds(self):
 
+        maximumCommanders: int = self._gameSettings.maximumCommanders
         for gameType in GameType:
             for playerType in PlayerType:
                 for loopIdx in range(100):
@@ -161,7 +161,7 @@ class TestIntelligence(ProjectTestBase):
                         generatedKlingons=klingonCount
                     )
                     self.assertGreaterEqual(commanderCount, playerType.value, f'Below skill floor for {playerType}')
-                    self.assertLessEqual(commanderCount, MAX_COMMANDERS, f'Exceeded MAX_COMMANDERS for {playerType}')
+                    self.assertLessEqual(commanderCount, maximumCommanders, f'Exceeded maximumCommanders for {playerType}')
 
     def testGetGameInitialTimeShort(self):
         """"""

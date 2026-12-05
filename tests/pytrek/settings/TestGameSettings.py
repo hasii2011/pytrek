@@ -1,10 +1,16 @@
 
 from unittest import TestSuite
+from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
 from pytrek.model.Coordinates import Coordinates
+from pytrek.settings.Defaults import DEFAULT_COMMANDER_KLINGON_RATIO
+from pytrek.settings.Defaults import DEFAULT_COMMANDER_RESOURCE_MULTIPLIER
+from pytrek.settings.Defaults import DEFAULT_LONE_COMMANDER_PROBABILITY
+from pytrek.settings.Defaults import DEFAULT_MAXIMUM_COMMANDERS
+from pytrek.settings.Defaults import DEFAULT_SST_BASE_TIME_FACTOR
 from pytrek.settings.GameSettings import GameSettings
 from pytrek.settings.SoundVolume import SoundVolume
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
@@ -31,6 +37,9 @@ class TestGameSettings(ProjectTestBase):
     def testMaxPlanetsExistence(self):
         self.assertIsNotNone(self._settings.maximumPlanets)
 
+    def testMaximumCommandersDefault(self):
+        self.assertEqual(DEFAULT_MAXIMUM_COMMANDERS, self._settings.maximumCommanders)
+
     def testInitialEnergyLevelExistence(self):
         self.assertIsNotNone(self._settings.initialEnergyLevel)
 
@@ -47,7 +56,7 @@ class TestGameSettings(ProjectTestBase):
         self.assertIsNotNone(self._settings.defaultWarpFactor)
 
     def testPhaserFactor(self):
-        self.assertEqual(2.0, self._settings.phaserFactor, 'Looks like we change the default phaser power factor')
+        self.assertEqual(2.0, self._settings.phaserFactor, 'Looks like we change the default Phaser power factor')
 
     def testPlayerTypeExistence(self):
         self.assertIsNotNone(self._settings.playerType)
@@ -213,6 +222,10 @@ class TestGameSettings(ProjectTestBase):
         self.assertEqual(5,    gameSettings.minKlingonMoveInterval,          'Bad min Klingon move interval')
         self.assertEqual(3,    gameSettings.minCommanderMoveInterval,        'Bad min Commander move interval')
         self.assertEqual(0.2,  gameSettings.photonTorpedoMisfireRate,        'Bad misfire rate')
+        self.assertEqual(DEFAULT_SST_BASE_TIME_FACTOR,          gameSettings.sstBaseTimeFactor)
+        self.assertEqual(DEFAULT_COMMANDER_KLINGON_RATIO,       gameSettings.commanderKlingonRatio)
+        self.assertEqual(DEFAULT_COMMANDER_RESOURCE_MULTIPLIER, gameSettings.commanderResourceMultiplier)
+        self.assertEqual(DEFAULT_LONE_COMMANDER_PROBABILITY,    gameSettings.loneCommanderProbability)
 
     def testGetDeveloper(self):
         gameSettings: GameSettings = GameSettings()
@@ -354,10 +367,8 @@ class TestGameSettings(ProjectTestBase):
 
 def suite() -> TestSuite:
     """You need to change the name of the test class here also."""
-    import unittest
-
     testSuite: TestSuite = TestSuite()
-    testSuite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestGameSettings))
+    testSuite.addTest(defaultTestLoader.loadTestsFromTestCase(testCaseClass=TestGameSettings))
 
     return testSuite
 

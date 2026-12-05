@@ -18,11 +18,9 @@ from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import GALAXY_ROWS
-from pytrek.Constants import MAX_COMMANDERS
 from pytrek.Constants import MINIMUM_SAFE_WARP_FACTOR
 from pytrek.Constants import QUADRANT_COLUMNS
 from pytrek.Constants import QUADRANT_ROWS
-from pytrek.Constants import SST_BASE_TIME_FACTOR
 
 from pytrek.engine.Direction import Direction
 from pytrek.engine.GameType import GameType
@@ -42,14 +40,12 @@ from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
 TractorBeamComputation = namedtuple('TractorBeamComputation', 'warpFactor, distance, wSquared')
 
-# SST2K Klingon and Commander generation formula factors:
+# SST2K Klingon generation polynomial factors:
 #   inkling = int(2.0 * intime * ((skill + 1 - 2.0 * rand()) * skill * 0.1 + 0.15))
-#   incom   = min(MAXCMDR, int(skill + 0.0625 * inkling * rand()))
 KLINGON_TIME_MULTIPLIER: float = 2.0
 KLINGON_RANDOM_FACTOR:   float = 2.0
 KLINGON_SKILL_SCALE:     float = 0.1
 KLINGON_BASE_OFFSET:     float = 0.15
-COMMANDER_KLINGON_RATIO: float = 0.0625
 
 
 class Intelligence(metaclass=SingletonV3):
@@ -142,7 +138,7 @@ class Intelligence(metaclass=SingletonV3):
             inkling = int(2.0 * intime * ((skill + 1 - 2 * rand()) * skill * 0.1 + 0.15))
 
         Note:
-            - Uses SST_BASE_TIME_FACTOR (7.0) * gameType.value (1, 2, 4) so enemy
+            - Uses gameSettings.sstBaseTimeFactor (7.0) * gameType.value (1, 2, 4) so enemy
               counts are not inflated by PyTrek's 10x warp-distance factor.
             - Keeps + 0.15 inside the outer parentheses so Novice games always
               spawn at least 2 ordinary Klingons.
@@ -150,7 +146,7 @@ class Intelligence(metaclass=SingletonV3):
               Commander are tracked separately rather than subtracted from this count.
         """
         skill:            int   = playerType.value
-        inTime:           float = SST_BASE_TIME_FACTOR * gameType.value
+        inTime:           float = self._gameSettings.sstBaseTimeFactor * gameType.value
         ordinaryKlingons: int   = int(
             KLINGON_TIME_MULTIPLIER
             * inTime
@@ -178,15 +174,16 @@ class Intelligence(metaclass=SingletonV3):
             generatedKlingons: The initial ordinary Klingon count (inkling).
 
         Returns:
-            Klingon Commander count in the range [skill .. MAX_COMMANDERS].
+            Klingon Commander count in the range [skill ... gameSettings.maximumCommanders].
         """
-        rawCommanderCount: int = int(playerType.value + (COMMANDER_KLINGON_RATIO * generatedKlingons * self.rand()))
-        commanderCount:    int = min(MAX_COMMANDERS, rawCommanderCount)
+        commanderRatio:    float = self._gameSettings.commanderKlingonRatio
+        maximumCommanders: int   = self._gameSettings.maximumCommanders
+        rawCommanderCount: int   = int(playerType.value + (commanderRatio * generatedKlingons * self.rand()))
+        commanderCount:    int   = min(maximumCommanders, rawCommanderCount)
 
         return commanderCount
 
     def generateInitialStarDate(self) -> int:
-        # noinspection SpellCheckingInspection
         """
         d.date = indate = 100.0*(int)(31.0*Rand()+20.0);
 
@@ -197,12 +194,11 @@ class Intelligence(metaclass=SingletonV3):
         return starDate
 
     def generateInitialStarBaseCount(self) -> int:
-        # noinspection SpellCheckingInspection
         """
         Calculate and returns the star base count for the game start
         With the default values guarantees a minimum of 2 and a maximum of 5
 
-        ```c
+        ```
         d.rembase = 3.0*Rand()+2.0;
         ```
 
@@ -248,7 +244,6 @@ class Intelligence(metaclass=SingletonV3):
 
         return coordinatesList
 
-    # noinspection SpellCheckingInspection
     def computeKlingonPower(self) -> float:
         """
         Regular klingon
@@ -273,7 +268,6 @@ class Intelligence(metaclass=SingletonV3):
         cPower: float = 950.0 + (400.0 * self.rand()) + (50.0 * playerType.value)
         return cPower
 
-    # noinspection SpellCheckingInspection
     def computeSuperCommanderPower(self, playerType: PlayerType) -> float:
         """
 

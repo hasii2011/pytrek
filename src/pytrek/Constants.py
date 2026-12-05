@@ -69,14 +69,5 @@ SUPER_NOVA_INDICATOR: str = '1000'
 # sensor codes stay single-digit and never collide with SUPER_NOVA_INDICATOR ('1000')
 MAX_KLINGONS_PER_QUADRANT: int = 9
 
-# SST2K MAXCMDR: upper bound on total Klingon Commanders generated in a game
-MAX_COMMANDERS: int = 10
-
-# Extra weight (4 * remainingCommanders) Commanders exert on Federation resource drain (remres)
-COMMANDER_RESOURCE_MULTIPLIER: int = 4
-
 # Guard stardate value when the last enemy is destroyed so recomputeRemainingGameTime() avoids divide-by-zero
 DEPLETED_ENEMIES_REMAINING_TIME: float = 99.0
-
-# Canonical SST2K base time multiplier (intime = 7.0 * game.length) used strictly for initial Klingon counts
-SST_BASE_TIME_FACTOR: float = 7.0

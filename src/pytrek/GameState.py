@@ -15,7 +15,6 @@ from codeallybasic.ConfigurationLocator import ConfigurationLocator
 from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import APPLICATION_NAME
-from pytrek.Constants import COMMANDER_RESOURCE_MULTIPLIER
 from pytrek.Constants import DEPLETED_ENEMIES_REMAINING_TIME
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.gui.gamepieces.Enterprise import Enterprise
@@ -44,7 +43,7 @@ class GameState(metaclass=SingletonV3):
         - Every living enemy drains Federation resources on every elapsed stardate:
             * Each ordinary Klingon and Super Commander drains 1 unit/stardate.
             * Each Klingon Commander drains 5 units/stardate
-              (1 ship + COMMANDER_RESOURCE_MULTIPLIER = 4).
+              (1 ship + gameSettings.commanderResourceMultiplier = 4).
             * Total fleet drain rate:
               drainRate = (remainingKlingons + remainingCommanders + remainingSuperCommanders)
                           + (4 * remainingCommanders)
@@ -67,7 +66,8 @@ class GameState(metaclass=SingletonV3):
         playerType:   PlayerType   = gameSettings.playerType
         gameType:     GameType     = gameSettings.gameType
 
-        self._playerType:   PlayerType = playerType
+        self._gameSettings: GameSettings = gameSettings
+        self._playerType:   PlayerType   = playerType
         self._gameType:     GameType   = gameType
         self._energy:       float      = gameSettings.initialEnergyLevel
         self._shieldEnergy: float      = gameSettings.initialShieldEnergy
@@ -295,7 +295,8 @@ class GameState(metaclass=SingletonV3):
             Current resource drain per stardate.
         """
         totalKlingonShips: int   = self._remainingKlingons + self._remainingCommanders + self._remainingSuperCommanders
-        extraCmdrWeight:   int   = COMMANDER_RESOURCE_MULTIPLIER * self._remainingCommanders
+        cmdrMultiplier:    int   = self._gameSettings.commanderResourceMultiplier
+        extraCmdrWeight:   int   = cmdrMultiplier * self._remainingCommanders
         drainRate:         float = float(totalKlingonShips + extraCmdrWeight)
         if drainRate < 0.0:
             drainRate = 0.0
