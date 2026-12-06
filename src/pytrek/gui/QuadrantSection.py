@@ -1,6 +1,4 @@
 
-from typing import cast
-
 from logging import Logger
 from logging import getLogger
 
@@ -9,8 +7,8 @@ from arcade import Texture
 
 from arcade import load_texture
 
-from pytrek.Constants import CONSOLE_SECTION_HEIGHT
 from pytrek.Constants import QUADRANT_GRID_WIDTH
+from pytrek.Constants import QUADRANT_Y_ADJUSTMENT
 from pytrek.GameState import GameState
 
 from pytrek.LocateResources import LocateResources
@@ -85,20 +83,22 @@ class QuadrantSection(BaseSection):
         self._enterprise: Enterprise = self._gameState.enterprise
 
         self._galaxyMediator: GalaxyMediator = GalaxyMediator()
-        self._quadrant:       Quadrant       = self._galaxy.currentQuadrant
 
-        self._gameState.currentQuadrantCoordinates = self._galaxy.currentQuadrant.coordinates
+        currentQuadrant: Quadrant = self._galaxy.currentQuadrant
+        self._gameState.currentQuadrantCoordinates = currentQuadrant.coordinates
 
-        self._quadrantMediator.enterQuadrant(quadrant=self._quadrant, enterprise=self._enterprise)
+        self._quadrantMediator.enterQuadrant(quadrant=currentQuadrant, enterprise=self._enterprise)
 
-        self._enterpriseMediator: EnterpriseMediator = cast(EnterpriseMediator, None)
+        self._enterpriseMediator: EnterpriseMediator
 
     def _setEnterpriseMediator(self, newValue: EnterpriseMediator):
+        """
+        Set by the section UI
+        """
         self._enterpriseMediator = newValue
         self._enterpriseMediator.warpTravelCallback = self._enterpriseHasWarped
 
-    # noinspection PyTypeChecker
-    enterpriseMediator = property(fget=None, fset=_setEnterpriseMediator, doc='Set by the section UI')
+    enterpriseMediator = property(fget=None, fdel=None, fset=_setEnterpriseMediator)
 
     def on_draw(self):
         """
@@ -110,7 +110,7 @@ class QuadrantSection(BaseSection):
         # the screen to the background color, and erase what we drew last frame.
 
         drawQuadrantGrid(background=self.background)
-        self._quadrantMediator.draw(quadrant=self._quadrant)
+        self._quadrantMediator.draw(quadrant=self._galaxy.currentQuadrant)
         self.drawDebug()
 
     def on_update(self, delta_time: float):
@@ -122,9 +122,10 @@ class QuadrantSection(BaseSection):
         Args:
             delta_time:  Time interval since the last time the function was called.
         """
+        currentQuadrant: Quadrant = self._galaxy.currentQuadrant
 
-        self._quadrantMediator.update(quadrant=self._quadrant)
-        self._enterpriseMediator.update(quadrant=self._quadrant)
+        self._quadrantMediator.update(quadrant=currentQuadrant)
+        self._enterpriseMediator.update(quadrant=currentQuadrant)
 
         self._gameEngine.updateRealTimeClock(deltaTime=delta_time)
 
@@ -136,8 +137,8 @@ class QuadrantSection(BaseSection):
         if button == MOUSE_BUTTON_LEFT:
             arcadePoint: ArcadePoint = ArcadePoint(x=x, y=y)
             self.logger.debug(f'{arcadePoint=}')
-            if x < QUADRANT_GRID_WIDTH and y >= CONSOLE_SECTION_HEIGHT:
-                self._enterpriseMediator.doDeveloperImpulseMove(quadrant=self._quadrant, arcadePoint=arcadePoint)
+            if x < QUADRANT_GRID_WIDTH and y >= QUADRANT_Y_ADJUSTMENT:
+                self._enterpriseMediator.doDeveloperImpulseMove(quadrant=self._galaxy.currentQuadrant, arcadePoint=arcadePoint)
 
     def _enterpriseHasWarped(self, quadrantCoordinates: Coordinates, sectorCoordinates: Coordinates):
         """
@@ -147,8 +148,7 @@ class QuadrantSection(BaseSection):
             sectorCoordinates:   Optional sector coordinates (for automatic move)
         """
 
-        currentCoordinates: Coordinates = self._quadrant.coordinates
+        currentCoordinates: Coordinates = self._galaxy.currentQuadrant.coordinates
 
         self._galaxyMediator.doWarp(currentCoordinates=currentCoordinates, destinationCoordinates=quadrantCoordinates)
-        self._quadrant = self._galaxy.getQuadrant(quadrantCoordinates=quadrantCoordinates)
-        self._quadrantMediator.enterQuadrant(quadrant=self._quadrant, enterprise=self._enterprise, sectorCoordinates=sectorCoordinates)
+        self._quadrantMediator.enterQuadrant(quadrant=self._galaxy.currentQuadrant, enterprise=self._enterprise, sectorCoordinates=sectorCoordinates)

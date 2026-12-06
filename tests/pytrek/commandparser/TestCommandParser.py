@@ -128,14 +128,19 @@ class TestCommandParser(UnitTestBase):
 
     def testMoveAutomaticToQuadrant(self):
 
-        parsedCommand: ParsedCommand = self._processCommand('move automatic 3 7 5 8')
+        parsedCommand: ParsedCommand = self._processCommand('move automatic 3 7 5 6')
 
         expectedQuadrantCoordinates: Coordinates = Coordinates(x=3, y=7)
-        expectedSectorCoordinates:   Coordinates = Coordinates(x=5, y=8)
+        expectedSectorCoordinates:   Coordinates = Coordinates(x=5, y=6)
 
         self.assertEqual(expectedQuadrantCoordinates, parsedCommand.automaticMoveData.quadrantCoordinates, 'Invalid Quadrant')
         self.assertEqual(expectedSectorCoordinates,   parsedCommand.automaticMoveData.sectorCoordinates, 'Invalid Sector')
         self.assertFalse(parsedCommand.automaticMoveData.sectorMove, 'This is NOT a sector move')
+
+    def testMoveAutomaticOutOfBoundsCoordinate(self):
+
+        with self.assertRaises(InvalidCommandValueException):
+            self._processCommand('move automatic 3 7 5 8')
 
     def testMoveAutoWithinQuadrant(self):
 

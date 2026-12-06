@@ -12,8 +12,6 @@ from arcade import View
 from arcade import color
 from arcade import Text
 
-from pytrek.Constants import QUADRANT_PIXEL_HEIGHT
-from pytrek.Constants import QUADRANT_PIXEL_WIDTH
 from pytrek.Constants import SUPER_NOVA_INDICATOR
 
 from pytrek.engine.Computer import Computer
@@ -26,8 +24,10 @@ from pytrek.model.DataTypes import LRScanCoordinatesList
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
 
-LR_SCAN_FONT_SIZE: int = 14
-TITLE_FONT_SIZE:   int = 18
+LR_SCAN_CELL_HEIGHT: int = 64
+LR_SCAN_CELL_WIDTH:  int = 64
+LR_SCAN_FONT_SIZE:   int = 14
+TITLE_FONT_SIZE:     int = 18
 
 DirectionToQuadrant = NewType('DirectionToQuadrant', Dict[Direction, Text])
 
@@ -73,8 +73,8 @@ class LongRangeSensorScanMediator(metaclass=SingletonV3):
 
         self._title: Text = Text(
             text='',
-            x=self.graphicCenterX - (QUADRANT_PIXEL_WIDTH * 2)  - (QUADRANT_PIXEL_WIDTH / 2),
-            y=self.graphicCenterY + ((QUADRANT_PIXEL_HEIGHT * 2) + (QUADRANT_PIXEL_HEIGHT / 2)) + TITLE_FONT_SIZE,
+            x=self.graphicCenterX - (LR_SCAN_CELL_WIDTH * 2)  - (LR_SCAN_CELL_WIDTH / 2),
+            y=self.graphicCenterY + ((LR_SCAN_CELL_HEIGHT * 2) + (LR_SCAN_CELL_HEIGHT / 2)) + TITLE_FONT_SIZE,
             color=color.WHITE,
             font_size=TITLE_FONT_SIZE
         )
@@ -132,28 +132,28 @@ class LongRangeSensorScanMediator(metaclass=SingletonV3):
 
         if scanCoordinates.direction == Direction.North:
             drawX = drawX - LR_SCAN_FONT_SIZE
-            drawY = drawY + QUADRANT_PIXEL_HEIGHT - LR_SCAN_FONT_SIZE
+            drawY = drawY + LR_SCAN_CELL_HEIGHT - LR_SCAN_FONT_SIZE
         elif scanCoordinates.direction == Direction.South:
             drawX = drawX - LR_SCAN_FONT_SIZE
-            drawY = drawY - QUADRANT_PIXEL_HEIGHT - LR_SCAN_FONT_SIZE
+            drawY = drawY - LR_SCAN_CELL_HEIGHT - LR_SCAN_FONT_SIZE
         elif scanCoordinates.direction == Direction.West:
-            drawX = drawX - QUADRANT_PIXEL_WIDTH - LR_SCAN_FONT_SIZE
+            drawX = drawX - LR_SCAN_CELL_WIDTH - LR_SCAN_FONT_SIZE
             drawY = drawY - LR_SCAN_FONT_SIZE + 4
         elif scanCoordinates.direction == Direction.East:
-            drawX = drawX + QUADRANT_PIXEL_WIDTH - LR_SCAN_FONT_SIZE
+            drawX = drawX + LR_SCAN_CELL_WIDTH - LR_SCAN_FONT_SIZE
             drawY = drawY - LR_SCAN_FONT_SIZE + 4
         elif scanCoordinates.direction == Direction.NorthEast:
-            drawX = drawX + QUADRANT_PIXEL_WIDTH - LR_SCAN_FONT_SIZE
-            drawY = drawY + QUADRANT_PIXEL_HEIGHT - LR_SCAN_FONT_SIZE
+            drawX = drawX + LR_SCAN_CELL_WIDTH - LR_SCAN_FONT_SIZE
+            drawY = drawY + LR_SCAN_CELL_HEIGHT - LR_SCAN_FONT_SIZE
         elif scanCoordinates.direction == Direction.NorthWest:
-            drawX = drawX - QUADRANT_PIXEL_WIDTH - LR_SCAN_FONT_SIZE
-            drawY = drawY + QUADRANT_PIXEL_HEIGHT - LR_SCAN_FONT_SIZE
+            drawX = drawX - LR_SCAN_CELL_WIDTH - LR_SCAN_FONT_SIZE
+            drawY = drawY + LR_SCAN_CELL_HEIGHT - LR_SCAN_FONT_SIZE
         elif scanCoordinates.direction == Direction.SouthWest:
-            drawX = drawX - QUADRANT_PIXEL_WIDTH - LR_SCAN_FONT_SIZE
-            drawY = drawY - QUADRANT_PIXEL_HEIGHT - LR_SCAN_FONT_SIZE
+            drawX = drawX - LR_SCAN_CELL_WIDTH - LR_SCAN_FONT_SIZE
+            drawY = drawY - LR_SCAN_CELL_HEIGHT - LR_SCAN_FONT_SIZE
         elif scanCoordinates.direction == Direction.SouthEast:
-            drawX = drawX + QUADRANT_PIXEL_WIDTH - LR_SCAN_FONT_SIZE
-            drawY = drawY - QUADRANT_PIXEL_HEIGHT - LR_SCAN_FONT_SIZE
+            drawX = drawX + LR_SCAN_CELL_WIDTH - LR_SCAN_FONT_SIZE
+            drawY = drawY - LR_SCAN_CELL_HEIGHT - LR_SCAN_FONT_SIZE
 
         quadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=scanCoordinates.coordinates)
 

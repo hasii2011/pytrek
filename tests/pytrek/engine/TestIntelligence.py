@@ -13,6 +13,8 @@ from unittest import TestSuite
 from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
+from pytrek.Constants import MAX_QUADRANT_X_COORDINATE
+from pytrek.Constants import MAX_QUADRANT_Y_COORDINATE
 from pytrek.GameState import GameState
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.GameType import GameType
@@ -230,7 +232,7 @@ class TestIntelligence(ProjectTestBase):
         """
         Place center quadrant on southern edge
         """
-        baseCoordinates: Coordinates = Coordinates(x=4, y=9)
+        baseCoordinates: Coordinates = Coordinates(x=4, y=MAX_QUADRANT_Y_COORDINATE)
 
         coordinateList: LRScanCoordinatesList = self.smarty.generateAdjacentCoordinates(centerCoordinates=baseCoordinates)
 
@@ -241,7 +243,7 @@ class TestIntelligence(ProjectTestBase):
         """
         Place center quadrant on eastern edge
         """
-        baseCoordinates: Coordinates = Coordinates(x=9, y=4)
+        baseCoordinates: Coordinates = Coordinates(x=MAX_QUADRANT_X_COORDINATE, y=4)
 
         coordinateList: LRScanCoordinatesList = self.smarty.generateAdjacentCoordinates(centerCoordinates=baseCoordinates)
 
@@ -274,7 +276,7 @@ class TestIntelligence(ProjectTestBase):
         """
         Place center quadrant on northeastern edge
         """
-        baseCoordinates: Coordinates = Coordinates(x=9, y=0)
+        baseCoordinates: Coordinates = Coordinates(x=MAX_QUADRANT_X_COORDINATE, y=0)
 
         coordinateList: LRScanCoordinatesList = self.smarty.generateAdjacentCoordinates(centerCoordinates=baseCoordinates)
 
@@ -285,7 +287,7 @@ class TestIntelligence(ProjectTestBase):
         """
         Place center quadrant on southeastern edge
         """
-        baseCoordinates: Coordinates = Coordinates(x=0, y=9)
+        baseCoordinates: Coordinates = Coordinates(x=MAX_QUADRANT_X_COORDINATE, y=MAX_QUADRANT_Y_COORDINATE)
 
         coordinateList: LRScanCoordinatesList = self.smarty.generateAdjacentCoordinates(centerCoordinates=baseCoordinates)
 
@@ -296,7 +298,7 @@ class TestIntelligence(ProjectTestBase):
         """
         Place center quadrant on southwestern edge
         """
-        baseCoordinates: Coordinates = Coordinates(x=0, y=9)
+        baseCoordinates: Coordinates = Coordinates(x=0, y=MAX_QUADRANT_Y_COORDINATE)
 
         coordinateList: LRScanCoordinatesList = self.smarty.generateAdjacentCoordinates(centerCoordinates=baseCoordinates)
 

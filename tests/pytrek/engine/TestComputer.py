@@ -29,13 +29,13 @@ class TestComputer(ProjectTestBase):
     Test all of our computer math
     """
     MIN_QUADRANT_DISTANCE               = 0
-    MAX_QUADRANT_DIAGONAL_DISTANCE      = 1.2
-    MAX_QUADRANT_PERPENDICULAR_DISTANCE = 0.9
+    MAX_QUADRANT_DIAGONAL_DISTANCE      = 0.9
+    MAX_QUADRANT_PERPENDICULAR_DISTANCE = 0.7
 
     SMALL_QUADRANT_DISTANCE: float = 0.60
 
     MIN_GALACTIC_DISTANCE: float = 0.0
-    MAX_GALACTIC_DISTANCE: float = 90.0
+    MAX_GALACTIC_DISTANCE: float = 70.0
 
     @classmethod
     def setUpClass(cls):
@@ -106,24 +106,24 @@ class TestComputer(ProjectTestBase):
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_4_9(self):
+    def testKnownCoordinates_3_7(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=293, y=272)
-        expectedCoordinates: Coordinates = Coordinates(x=4, y=9)
+        expectedCoordinates: Coordinates = Coordinates(x=3, y=7)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_8_9(self):
+    def testKnownCoordinates_6_7(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=553, y=272)
-        expectedCoordinates: Coordinates = Coordinates(x=8, y=9)
+        expectedCoordinates: Coordinates = Coordinates(x=6, y=7)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_8_3(self):
+    def testKnownCoordinates_6_2(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=553, y=650)
-        expectedCoordinates: Coordinates = Coordinates(x=8, y=3)
+        expectedCoordinates: Coordinates = Coordinates(x=6, y=2)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
@@ -163,20 +163,20 @@ class TestComputer(ProjectTestBase):
         distance = self.smarty.computeQuadrantDistance(startSector=startSectorCoordinates, endSector=endSectorCoordinates)
 
         self.logger.info(f"East/West distance is: {distance}")
-        self.assertGreater(distance, TestComputer.MIN_QUADRANT_DISTANCE, "East/West calculation failed less than zero")
-        self.assertEqual(distance, TestComputer.MAX_QUADRANT_PERPENDICULAR_DISTANCE, "Incorrect East/West distance")
+        self.assertGreater(distance, TestComputer.MIN_QUADRANT_DISTANCE, 'East/West calculation failed less than zero')
+        self.assertAlmostEqual(distance, TestComputer.MAX_QUADRANT_PERPENDICULAR_DISTANCE, msg='Incorrect East/West distance')
 
     def testComputeQuadrantDistanceWestToEast(self):
         """"""
         startSectorCoordinates = Coordinates(MAX_SECTOR_X_COORDINATE, MAX_SECTOR_Y_COORDINATE // 2)
         endSectorCoordinates   = Coordinates(MIN_SECTOR_X_COORDINATE, MAX_SECTOR_Y_COORDINATE // 2)
 
-        self.logger.info("Quadrant West to East sector coordinates %s, %s ", startSectorCoordinates, endSectorCoordinates)
+        self.logger.info('Quadrant West to East sector coordinates %s, %s ', startSectorCoordinates, endSectorCoordinates)
 
         distance = self.smarty.computeQuadrantDistance(startSector=startSectorCoordinates, endSector=endSectorCoordinates)
         self.logger.info("West/East distance is: %s", distance)
-        self.assertGreater(distance, TestComputer.MIN_QUADRANT_DISTANCE, "East/West calculation failed less than zero")
-        self.assertEqual(distance, TestComputer.MAX_QUADRANT_PERPENDICULAR_DISTANCE, "Incorrect East/West distance")
+        self.assertGreater(distance, TestComputer.MIN_QUADRANT_DISTANCE, 'East/West calculation failed less than zero')
+        self.assertAlmostEqual(distance, TestComputer.MAX_QUADRANT_PERPENDICULAR_DISTANCE, msg='Incorrect East/West distance')
 
     def testComputeQuadrantDistanceSmall(self):
 
@@ -249,38 +249,38 @@ class TestComputer(ProjectTestBase):
         self.assertIsNotNone(strValue, "Where is my string")
         self.assertEqual("500", strValue, "Must contain 4 Klingons and a StarBase")
 
-    def testGalaxyArcadePosition_212_786(self):
+    def testGalaxyArcadePosition_268_818(self):
 
-        expectedArcade: ArcadePoint = ArcadePoint(x=212, y=786)
+        expectedArcade: ArcadePoint = ArcadePoint(x=268, y=818)
         actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=3, y=0))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
-    def testGalaxyArcadePosition_20_594(self):
+    def testGalaxyArcadePosition_28_578(self):
 
-        expectedArcade: ArcadePoint = ArcadePoint(x=20, y=594)
+        expectedArcade: ArcadePoint = ArcadePoint(x=28, y=578)
         actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=0, y=3))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
-    def testGalaxyArcadePosition_276_530(self):
+    def testGalaxyArcadePosition_348_498(self):
 
-        expectedArcade: ArcadePoint = ArcadePoint(x=276, y=530)
+        expectedArcade: ArcadePoint = ArcadePoint(x=348, y=498)
         actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=4, y=4))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
-    def testGalaxyArcadePosition_84_786(self):
+    def testGalaxyArcadePosition_108_818(self):
 
-        expectedArcade: ArcadePoint = ArcadePoint(x=84, y=786)
+        expectedArcade: ArcadePoint = ArcadePoint(x=108, y=818)
         actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=1, y=0))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
-    def testGalaxyArcadePosition_596_201(self):
+    def testGalaxyArcadePosition_588_258(self):
 
-        expectedArcade: ArcadePoint = ArcadePoint(x=596, y=210)
-        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=9, y=9))
+        expectedArcade: ArcadePoint = ArcadePoint(x=588, y=258)
+        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=7, y=7))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 

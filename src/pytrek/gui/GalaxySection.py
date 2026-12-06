@@ -8,8 +8,8 @@ from arcade import Texture
 from arcade import draw_texture_rect
 from arcade import load_texture
 
-from pytrek.Constants import CONSOLE_SECTION_HEIGHT
 from pytrek.Constants import QUADRANT_GRID_HEIGHT
+from pytrek.Constants import QUADRANT_Y_ADJUSTMENT
 from pytrek.Constants import SCREEN_WIDTH
 
 from pytrek.GameState import GameState
@@ -48,7 +48,7 @@ class GalaxySection(Section):
 
     def on_draw(self):
         centerX: float = SCREEN_WIDTH / 2
-        centerY: float = (QUADRANT_GRID_HEIGHT / 2) + CONSOLE_SECTION_HEIGHT
+        centerY: float = (QUADRANT_GRID_HEIGHT / 2) + QUADRANT_Y_ADJUSTMENT
 
         rect: Rect = Rect.from_kwargs(x=centerX, y=centerY, width=SCREEN_WIDTH, height=QUADRANT_GRID_HEIGHT)
         draw_texture_rect(self._texture, rect)

@@ -88,7 +88,7 @@ class TestCoordinates(ProjectTestBase):
         self.assertFalse(coordinate.valid())
 
     def testXTooBig(self):
-        coordinate = Coordinates(10, 0)
+        coordinate = Coordinates(MAX_SECTOR_X_COORDINATE + 1, 0)
         self.assertFalse(coordinate.valid())
 
     def testXLowBoundaryOk(self):
@@ -100,7 +100,7 @@ class TestCoordinates(ProjectTestBase):
         self.assertTrue(coordinate.valid())
 
     def testXHighBoundaryOk(self):
-        coordinate = Coordinates(9, 0)
+        coordinate = Coordinates(MAX_SECTOR_X_COORDINATE, 0)
         self.assertTrue(coordinate.valid())
 
     def testYTooSmall(self):
@@ -108,7 +108,7 @@ class TestCoordinates(ProjectTestBase):
         self.assertFalse(coordinate.valid())
 
     def testYTooBig(self):
-        coordinate = Coordinates(0, 10)
+        coordinate = Coordinates(0, MAX_SECTOR_Y_COORDINATE + 1)
         self.assertFalse(coordinate.valid())
 
     def testYLowBoundaryOk(self):
@@ -120,7 +120,7 @@ class TestCoordinates(ProjectTestBase):
         self.assertTrue(coordinate.valid())
 
     def testYHighBoundaryOk(self):
-        coordinate = Coordinates(0, 9)
+        coordinate = Coordinates(0, MAX_SECTOR_Y_COORDINATE)
         self.assertTrue(coordinate.valid())
 
     def testToCoordinatesNotNone(self):

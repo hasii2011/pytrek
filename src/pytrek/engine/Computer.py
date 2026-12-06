@@ -21,6 +21,7 @@ from pytrek.Constants import HALF_QUADRANT_PIXEL_WIDTH
 from pytrek.Constants import QUADRANT_PIXEL_HEIGHT
 from pytrek.Constants import QUADRANT_PIXEL_WIDTH
 from pytrek.Constants import QUADRANT_ROWS
+from pytrek.Constants import QUADRANT_Y_ADJUSTMENT
 
 from pytrek.engine.ArcadePoint import ArcadePoint
 from pytrek.engine.Intelligence import Intelligence
@@ -77,7 +78,7 @@ class Computer(metaclass=SingletonV3):
         yMargins = -12  # Font Fudge Factor
 
         x = (adjustSectorX * QUADRANT_PIXEL_WIDTH) + HALF_QUADRANT_PIXEL_WIDTH + xMargins
-        y = (adjustSectorY * QUADRANT_PIXEL_HEIGHT) + HALF_QUADRANT_PIXEL_HEIGHT + yMargins + CONSOLE_SECTION_HEIGHT
+        y = (adjustSectorY * QUADRANT_PIXEL_HEIGHT) + HALF_QUADRANT_PIXEL_HEIGHT + yMargins + QUADRANT_Y_ADJUSTMENT
 
         return ArcadePoint(x=x, y=y)
 

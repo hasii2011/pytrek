@@ -22,13 +22,13 @@ PyTrek is a modern, graphical Python reimplementation of the classic **Super Sta
 
 The [Organian Peace Treaty](https://www.st-minutiae.com/articles/treaties/organian.html) has collapsed, and the United Federation of Planets is at war with the Klingon Empire. As commander of the Starship **U.S.S. Enterprise**, your primary objective is to seek out and destroy the Klingon invasion fleet before the time limit expires and the Federation collapses. 
 
-Your battleground is the entire galaxy, structured as a **10x10 grid of quadrants**. Each quadrant is further subdivided into a **10x10 grid of sectors**. 
+Your battleground is the entire galaxy, structured as an **8x8 grid of quadrants**. Each quadrant is further subdivided into an **8x8 grid of sectors**. 
 
 ---
 
 ## 2. Sector Navigation & Combat (The Quadrant View)
 
-When you enter a quadrant, you are presented with the **Quadrant View**, displaying local space in a 10x10 tactical grid. This screen shows the Enterprise, active enemy vessels, stars, planets, and Federation Starbases.
+When you enter a quadrant, you are presented with the **Quadrant View**, displaying local space in an 8x8 tactical grid. This screen shows the Enterprise, active enemy vessels, stars, planets, and Federation Starbases.
 
 ![Quadrant Tactical Screen](./developer/screenshots/Quadrant.png)
 
@@ -89,7 +89,7 @@ Each adjacent quadrant is represented by a three-digit status code:
 * **`***`** indicates a Supernova has rendered the quadrant uninhabitable.
 
 ### Galaxy Chart (Star Chart)
-The Galaxy Chart is a persistent 10x10 map of the entire galaxy. Visited or long-range scanned quadrants display their three-digit status codes, while unexplored sectors remain shrouded.
+The Galaxy Chart is a persistent 8x8 map of the entire galaxy. Visited or long-range scanned quadrants display their three-digit status codes, while unexplored sectors remain shrouded.
 
 ![Galaxy Chart View](./developer/screenshots/GalaxyChart.png)
 

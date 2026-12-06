@@ -20,7 +20,7 @@ class TestGamePiece(ProjectTestBase):
 
         self.logger.info(f'{arcadePoint=}')
 
-        expectedPoint: ArcadePoint = ArcadePoint(x=32.0, y=838.0)
+        expectedPoint: ArcadePoint = ArcadePoint(x=40.0, y=830.0)
         self.assertEqual(expectedPoint, arcadePoint, 'Calculation must have changed')
 
     def testGamePositionToScreenPositionOneZero(self):
@@ -30,17 +30,17 @@ class TestGamePiece(ProjectTestBase):
 
         self.logger.info(f'{arcadePoint=}')
 
-        expectedPoint: ArcadePoint = ArcadePoint(x=96.0, y=838.0)
+        expectedPoint: ArcadePoint = ArcadePoint(x=120.0, y=830.0)
         self.assertEqual(expectedPoint, arcadePoint, 'Calculation must have changed')
 
-    def testGamePositionToScreenPositionZeroNine(self):
+    def testGamePositionToScreenPositionZeroSeven(self):
 
-        sectorCoordinates: Coordinates = Coordinates(x=0, y=9)
+        sectorCoordinates: Coordinates = Coordinates(x=0, y=7)
         arcadePoint:       ArcadePoint = GamePiece.gamePositionToScreenPosition(gameCoordinates=sectorCoordinates)
 
         self.logger.info(f'{arcadePoint=}')
 
-        expectedPoint: ArcadePoint = ArcadePoint(x=32.0, y=262.0)
+        expectedPoint: ArcadePoint = ArcadePoint(x=40.0, y=270.0)
         self.assertEqual(expectedPoint, arcadePoint, 'Calculation must have changed')
 
 

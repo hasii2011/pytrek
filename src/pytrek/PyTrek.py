@@ -180,7 +180,7 @@ class PyTrekV2(View):
         #
         # These sections are not enabled by default and disabled externally to here;  So make them public
         #
-        self.galaxySection = GalaxySection(left=0, bottom=SCREEN_HEIGHT - CONSOLE_SECTION_HEIGHT, height=QUADRANT_GRID_HEIGHT, width=QUADRANT_GRID_WIDTH)
+        self.galaxySection = GalaxySection(left=0, bottom=SCREEN_HEIGHT - QUADRANT_GRID_HEIGHT, height=QUADRANT_GRID_HEIGHT, width=SCREEN_WIDTH)
 
         self.longRangeSensorScanSection = LongRangeSensorScanSection(left=SCREEN_WIDTH // 2,
                                                                      bottom=(QUADRANT_GRID_HEIGHT // 2) + CONSOLE_SECTION_HEIGHT,
