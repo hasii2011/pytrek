@@ -14,6 +14,8 @@ from pytrek.engine.devices.DeviceStatus import DeviceStatus
 from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceManager import DeviceManager
 
+from pytrek.gui.gamepieces.klingon.Klingon import Klingon
+
 from pytrek.model.Coordinates import Coordinates
 
 from pytrek.settings.GameSettings import GameSettings
@@ -22,6 +24,7 @@ from pytrek.GameState import GameState
 
 from unittest import TestSuite
 from unittest import main as unitTestMain
+from unittest.mock import patch
 
 from tests.ProjectTestBase import ProjectTestBase
 
@@ -298,24 +301,66 @@ class TestGameEngine(ProjectTestBase):
         shieldHitData:  ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                           currentShieldPower=self._gameSettings.defaultFullShields)
 
-        self.assertEqual(shieldHitData.shieldAbsorptionValue,   1000, 'Shields should absorb all')
-        self.assertEqual(shieldHitData.degradedTorpedoHitValue, 0,    'Nothing should pass through')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   800.8, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 0.0,   msg='Nothing should pass through')
 
     def testComputeShieldHitShieldsHalf(self):
 
         shieldHitData:  ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                           currentShieldPower=self._gameSettings.defaultFullShields // 2)
 
-        self.assertEqual(shieldHitData.shieldAbsorptionValue,   500, 'Shields should absorb half')
-        self.assertEqual(shieldHitData.degradedTorpedoHitValue, 500, 'Half should pass through')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   400.8, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 499.0, msg='Residual damage after half shields + offset')
 
     def testComputeShieldHitShieldsQuarter(self):
 
         shieldHitData:  ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                           currentShieldPower=self._gameSettings.defaultFullShields // 4)
 
-        self.assertEqual(shieldHitData.shieldAbsorptionValue,   250, 'Shields should absorb 1/4')
-        self.assertEqual(shieldHitData.degradedTorpedoHitValue, 750, '3/4 should pass through')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   200.8, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 749.0, msg='Residual damage after quarter shields + offset')
+
+    def testComputeShieldHitMinProportionFloor(self):
+
+        shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
+                                                                         currentShieldPower=50)
+
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   50.0,  msg='Shield drain cannot exceed remaining shield energy')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 899.0, msg='Active shields enforce 10% minimum deflection floor')
+
+    def testComputeShieldHitNegligibleBleedThrough(self):
+
+        self._gameState.energy = 5000.0
+        shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=200,
+                                                                         currentShieldPower=2400)
+
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   154.4, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 0.0,   msg='Bleed-through < 0.5% of ship energy should be absorbed')
+
+    def testComputeEnemyAttackHitDecaysPowerAndAttenuatesByDistance(self):
+
+        klingon: Klingon = Klingon(coordinates=Coordinates(x=4, y=0))
+        klingon.power = 400.0
+        targetPosition: Coordinates = Coordinates(x=4, y=4)
+
+        with patch.object(self._gameEngine._intelligence, 'rand', return_value=0.5):
+            hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=klingon, targetPosition=targetPosition)
+
+        expectedHit: float = 400.0 * (0.825 ** 4)
+        self.assertAlmostEqual(hitValue, expectedHit, msg='Standard enemy attack should attenuate by dustFac ** distance')
+        self.assertAlmostEqual(klingon.power, 300.0, msg='Enemy power should decay by 0.75x after firing')
+
+    def testComputeEnemyAttackHitTorpedoRoll(self):
+
+        klingon: Klingon = Klingon(coordinates=Coordinates(x=4, y=0))
+        klingon.power = 400.0
+        targetPosition: Coordinates = Coordinates(x=4, y=4)
+
+        with patch.object(self._gameEngine._intelligence, 'rand', return_value=0.0001):
+            hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=klingon, targetPosition=targetPosition)
+
+        self.assertGreater(hitValue, 0.0, 'Torpedo roll should deal positive hit value')
+        self.assertAlmostEqual(klingon.power, 400.0, msg='Torpedo roll should not decay enemy disruptor power')
 
     def testComputeShieldHitShieldsDown(self):
 
@@ -331,13 +376,13 @@ class TestGameEngine(ProjectTestBase):
 
         self._devices.setDeviceStatus(DeviceType.Shields, saveShieldStatus)
 
-    def testComputeHit(self):
+    def testComputeEnemyTorpedoHit(self):
 
         for pType in PlayerType:
 
-            computedHit = self._commonComputeHit(playerType=pType)
+            computedHit = self._commonComputeEnemyTorpedoHit(playerType=pType)
             self.assertFalse(computedHit == 0.0, "Can't have non-hit")
-            self.logger.info(f"computedHit for {pType.__repr__()}: {computedHit}")
+            self.logger.info(f'computedHit for {pType.__repr__()}: {computedHit}')
 
     def testComputeEnergyWhenBlockedNominal(self):
 
@@ -457,7 +502,7 @@ class TestGameEngine(ProjectTestBase):
         decimalPlace:   int   = 2
         self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
 
-    def _commonComputeHit(self, playerType: PlayerType) -> float:
+    def _commonComputeEnemyTorpedoHit(self, playerType: PlayerType) -> float:
 
         self._gameState.playerType = playerType
 
@@ -465,9 +510,9 @@ class TestGameEngine(ProjectTestBase):
         targetPosition:  Coordinates = Coordinates(x=3, y=7)
         klingonPower:    float       = 348.0
 
-        computedHit = self._gameEngine.computeHit(shooterPosition=shooterPosition,
-                                                  targetPosition=targetPosition,
-                                                  klingonPower=klingonPower)
+        computedHit = self._gameEngine.computeEnemyTorpedoHit(shooterPosition=shooterPosition,
+                                                              targetPosition=targetPosition,
+                                                              klingonPower=klingonPower)
 
         return computedHit
 

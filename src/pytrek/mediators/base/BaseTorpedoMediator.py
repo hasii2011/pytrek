@@ -356,25 +356,26 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
         if self._gameState.shipCondition == ShipCondition.Docked:
             self._messageConsole.displayMessage('Starbase shields project the Enterprise. No damage')
         else:
-            hitValue: float = self._gameEngine.computeHit(shooterPosition=shooter.gameCoordinates,
-                                                          targetPosition=quadrant.enterpriseCoordinates,
-                                                          klingonPower=shooter.power)
+            hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=cast(Enemy, shooter),
+                                                                     targetPosition=quadrant.enterpriseCoordinates)
 
-            self._baseTorpedoMediatorLogger.info(f"Original Hit Value: {hitValue:.4f} {shooter=}")
+            self._baseTorpedoMediatorLogger.info(f'Original Hit Value: {hitValue:.4f} {shooter=}')
             shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=hitValue, currentShieldPower=self._gameState.shieldEnergy)
 
             self._baseTorpedoMediatorLogger.info(f'{shieldHitData=}')
-            shieldAbsorptionValue   = shieldHitData.shieldAbsorptionValue
-            degradedTorpedoHitValue = shieldHitData.degradedTorpedoHitValue
+            shieldAbsorptionValue:   float = shieldHitData.shieldAbsorptionValue
+            degradedTorpedoHitValue: float = shieldHitData.degradedTorpedoHitValue
 
             self._soundMachine.playSound(SoundType.ShieldHit)
             self._gameEngine.degradeShields(shieldAbsorptionValue)
 
             shieldPercentage: int = round((self._gameState.shieldEnergy / self._gameSettings.defaultFullShields) * 100)
-            shieldMsg:        str = f"Shields at {shieldPercentage} percent.  Enterprise energy degraded by: {degradedTorpedoHitValue:.2f}"
-
-            self._messageConsole.displayMessage(shieldMsg)
-            self._gameEngine.degradeEnergyLevel(shieldHitData.degradedTorpedoHitValue)
+            if degradedTorpedoHitValue > 0.0:
+                shieldMsg: str = f'Shields at {shieldPercentage} percent.  Enterprise energy degraded by: {degradedTorpedoHitValue:.2f}'
+                self._messageConsole.displayMessage(shieldMsg)
+                self._gameEngine.degradeEnergyLevel(degradedTorpedoHitValue)
+            else:
+                self._messageConsole.displayMessage(f'Shields absorbed attack.  Shields at {shieldPercentage} percent.')
 
     def _pointAtEnterprise(self, enemy: Enemy, enterprise: Enterprise, rotationAngle: int = 125):
 

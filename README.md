@@ -130,5 +130,15 @@ Written by <a href="mailto:humberto.a.sanchez.ii@gmail.com?subject=Hello Humbert
 
 For all kind of problems, requests, enhancements, bug reports, etc., please drop me an e-mail.
 
+---
+
+## References
+
+PyTrek uses Eric S. Raymond's **Super Star Trek (`sst2k`)** C port and documentation as the primary reference for game rules, mechanics, and event algorithms:
+
+* **Source Code Repository:** [Super Star Trek on GitLab](https://gitlab.com/esr/super-star-trek.git) (`git clone https://gitlab.com/esr/super-star-trek.git`)
+* **Game Documentation:** [(`Super Star Trek Documentation`)](http://catb.org/~esr/super-star-trek/sst-doc.html)
+
+---
 
 [Copilot Statement](https://github.com/hasii2011/code-ally-basic/wiki/GitHub-Copilot).

@@ -33,6 +33,33 @@ from pytrek.settings.GameSettings import GameSettings
 
 from pytrek.GameState import GameState
 
+#
+# dustfac is the interstellar dust attenuation factor—how much of an enemy beam's
+# energy survives per sector of distance traveled through space
+#
+# (SST2K battle.c: dustfac = 0.8 + 0.05 * Rand()).
+# Per-sector retention factor (0.80..0.85) raised to sector distance (dustFac ** distance),
+# losing ~15-20% per sector.
+#
+# Example (dustFac = 0.825, Klingon power = 400):
+#   1 sector away:  400 * (0.825 ** 1) ≈ 330 units (~82.5% survives)
+#   4 sectors away: 400 * (0.825 ** 4) ≈ 185 units (~46.3% survives)
+#   7 sectors away: 400 * (0.825 ** 7) ≈ 104 units (~26.0% survives)
+#
+SST_DUST_FACTOR_BASE:                    float = 0.8
+SST_DUST_FACTOR_RANGE:                   float = 0.05
+SST_ENEMY_POWER_DECAY_FACTOR:            float = 0.75
+SST_LOW_POWER_TORPEDO_THRESHOLD:         float = 500.0
+SST_LOW_POWER_TORPEDO_MULTIPLIER:        float = 0.25
+SST_KLINGON_TORPEDO_PROBABILITY:         float = 0.0005
+SST_COMMANDER_TORPEDO_PROBABILITY:       float = 0.015
+SST_SUPER_COMMANDER_TORPEDO_PROBABILITY: float = 0.07
+
+SST_MIN_SHIELD_PROPORTION:               float = 0.1
+SST_SHIELD_HIT_OFFSET:                   float = 1.0
+SST_SHIELD_ABSORPTION_EFFICIENCY:        float = 0.8
+SST_NEGLIGIBLE_HIT_ENERGY_RATIO:         float = 0.005
+
 
 class GameEngine(metaclass=SingletonV3):
 
@@ -190,36 +217,92 @@ class GameEngine(metaclass=SingletonV3):
 
         return stopEnergy
 
-    def computeShieldHit(self, torpedoHit: float, currentShieldPower: float):
+    def computeShieldHit(self, torpedoHit: float, currentShieldPower: float) -> ShieldHitData:
         """
-        Your deflector shields are a defensive device to protect you from Klingon attacks
-        (and nearby novas). As the shields protect you, they gradually weaken.
-        A shield strength of 75%, for example, means that the next time a Klingon hits you,
-        your shields will deflect 75% of the hit, and let 25% get through to hurt you.
+        Computes shield absorption and residual hull/energy damage using canonical
+        SST2K ratios (battle.c attack()):
+          - Minimum active shield deflection proportion: 0.1
+          - Shield energy drain is 80% of deflected hit (absorb = 0.8 * hitsh)
+          - Negligible bleed-through (< 0.5% of ship energy when propor > 0.1) is fully absorbed
 
         Args:
-            torpedoHit:  The full torpedo hit value
-            currentShieldPower:  How much we have left in the shields
+            torpedoHit:         The full incoming hit value
+            currentShieldPower: Current shield energy remaining
 
         Returns: Computed shield hit data
-
         """
         if self._deviceManager.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up:
+            shieldProportion: float = currentShieldPower / self._gameSettings.defaultFullShields
+            if shieldProportion < SST_MIN_SHIELD_PROPORTION:
+                shieldProportion = SST_MIN_SHIELD_PROPORTION
 
-            shieldAbsorptionPercentage: float = currentShieldPower / self._gameSettings.defaultFullShields
+            shieldDeflectedHit:    float = (shieldProportion * torpedoHit) + SST_SHIELD_HIT_OFFSET
+            shieldAbsorptionValue: float = SST_SHIELD_ABSORPTION_EFFICIENCY * shieldDeflectedHit
+            if shieldAbsorptionValue > currentShieldPower:
+                shieldAbsorptionValue = currentShieldPower
 
-            shieldAbsorptionValue:   float = shieldAbsorptionPercentage * torpedoHit
-            degradedTorpedoHitValue: float = torpedoHit - shieldAbsorptionValue
+            degradedTorpedoHitValue: float = torpedoHit - shieldDeflectedHit
+            if degradedTorpedoHitValue < 0.0:
+                degradedTorpedoHitValue = 0.0
+
+            if shieldProportion > SST_MIN_SHIELD_PROPORTION and degradedTorpedoHitValue < SST_NEGLIGIBLE_HIT_ENERGY_RATIO * self._gameState.energy:
+                degradedTorpedoHitValue = 0.0
         else:
-            shieldAbsorptionValue   = 0
+            shieldAbsorptionValue   = 0.0
             degradedTorpedoHitValue = torpedoHit
 
         shieldHitData: ShieldHitData = ShieldHitData(shieldAbsorptionValue=shieldAbsorptionValue, degradedTorpedoHitValue=degradedTorpedoHitValue)
 
         return shieldHitData
 
-    def computeHit(self, shooterPosition: Coordinates, targetPosition: Coordinates, klingonPower: float) -> float:
+    def computeEnemyAttackHit(self, shooter: Enemy, targetPosition: Coordinates) -> float:
         """
+        Computes an incoming enemy attack hit value using canonical SST2K
+        ratios (battle.c attack()):
+          - Standard attacks (99.95% Klingon, 98.5% Commander, 93% SuperCommander)
+            use distance-attenuated disruptor/phaser power and decay shooter.power by 0.75x.
+          - Rare torpedo rolls (probability quadrupled when shooter.power < 500)
+            use the full photon torpedo formula via computeEnemyTorpedoHit().
+
+        Args:
+            shooter:        The attacking enemy game piece
+            targetPosition: Enterprise sector coordinates
+
+        Returns: Raw incoming hit value before shield deflection
+        """
+        if shooter.power <= 0.0:
+            return 0.0
+
+        torpedoRoll: float = self._intelligence.rand()
+        if shooter.power < SST_LOW_POWER_TORPEDO_THRESHOLD:
+            torpedoRoll *= SST_LOW_POWER_TORPEDO_MULTIPLIER
+
+        torpedoThreshold: float = SST_KLINGON_TORPEDO_PROBABILITY
+        if isinstance(shooter, SuperCommander):
+            torpedoThreshold = SST_SUPER_COMMANDER_TORPEDO_PROBABILITY
+        elif isinstance(shooter, Commander):
+            torpedoThreshold = SST_COMMANDER_TORPEDO_PROBABILITY
+
+        if torpedoRoll <= torpedoThreshold:
+            hitValue: float = fabs(self.computeEnemyTorpedoHit(shooterPosition=shooter.gameCoordinates,
+                                                               targetPosition=targetPosition,
+                                                               klingonPower=shooter.power))
+        else:
+            deltaX:   float = float(shooter.gameCoordinates.x - targetPosition.x)
+            deltaY:   float = float(shooter.gameCoordinates.y - targetPosition.y)
+            distance: float = sqrt((deltaX * deltaX) + (deltaY * deltaY))
+            dustFac:  float = SST_DUST_FACTOR_BASE + (SST_DUST_FACTOR_RANGE * self._intelligence.rand())
+            hitValue = shooter.power * (dustFac ** distance)
+            shooter.power *= SST_ENEMY_POWER_DECAY_FACTOR
+
+        return hitValue
+
+    def computeEnemyTorpedoHit(self, shooterPosition: Coordinates, targetPosition: Coordinates, klingonPower: float) -> float:
+        """
+        Called by computeEnemyAttackHit() whenever an enemy rolls a rare full photon torpedo
+        (0.05% Klingon, 1.5% Commander, 7% Super-Commander, quadrupled when power < 500),
+        matching SST2K's torpedo() hit formula.
+
          StarTrekScreen: Yowzah!  A dirty rotten Klingon at (7,7) took a shot at me (3,7)
 
         jx,jy is section position of shooter
