@@ -21,6 +21,8 @@ from pytrek.mediators.QuadrantMediator import QuadrantMediator
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
+from pytrek.model.Sector import Sector
+from pytrek.model.SectorType import SectorType
 
 
 class FutureEventHandlers:
@@ -53,6 +55,10 @@ class FutureEventHandlers:
             The event that caused this invocation:
         """
         quadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=futureEvent.quadrantCoordinates)
+
+        if quadrant.hasSuperNova is True:
+            self.logger.info(f'Quadrant {quadrant.coordinates} already went supernova; ignoring repeat event')
+            return
 
         self._standardAnnouncement(futureEvent.starDate)
         self._messageConsole.displayMessage(f'Supernova in {quadrant.coordinates}; caution advised.',
@@ -163,6 +169,7 @@ class FutureEventHandlers:
         qPropertyName:  str = f'{enemyName[0].lower()}{enemyName[1:]}s'
 
         enemies: Enemies = getattr(quadrant, qPropertyName)
+        enemyCount: int = len(enemies)
         for enemy in enemies:
             quadrant.decrementEnemyCount(enemy)
             remainingEnemyCount: int = getattr(self._gameState, gsPropertyName)
@@ -170,11 +177,17 @@ class FutureEventHandlers:
             assert remainingEnemyCount >= 0, f'{enemyName=}  Logic error;  Fix it !'
             setattr(self._gameState, gsPropertyName, remainingEnemyCount)
 
-        enemyCount: int = len(enemies)
+            enemy.power = 0
+            enemy.remove_from_sprite_lists()
+            sector: Sector = quadrant.getSector(enemy.gameCoordinates)
+            sector.type = SectorType.EMPTY
+
+        enemies.clear()
+
         if enemyCount > 1:
-            message: str = f'{len(enemies)} {enemyName}s destroyed'
+            message: str = f'{enemyCount} {enemyName}s destroyed'
         else:
-            message = f'{len(enemies)} {enemyName} destroyed'
+            message = f'{enemyCount} {enemyName} destroyed'
 
         if enemyCount > 0:
             self._gameState.recomputeRemainingGameTime()
