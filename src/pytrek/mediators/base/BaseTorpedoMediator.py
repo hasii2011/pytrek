@@ -111,6 +111,16 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
     def torpedoExplosions(self) -> SpriteList:
         return self._explosions
 
+    def clear(self):
+        """
+        Clears all active enemy torpedoes, followers, misses, and explosions
+        when leaving a quadrant.
+        """
+        self._torpedoes.clear()
+        self._torpedoFollowers.clear()
+        self._misses.clear()
+        self._explosions.clear()
+
     @abstractmethod
     def draw(self):
         """

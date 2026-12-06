@@ -70,6 +70,15 @@ class EnterpriseTorpedoMediator(MissesMediator):
         self._explosions.draw()
         self._misses.draw()
 
+    def clear(self):
+        """
+        Clears all active Enterprise torpedoes, misses, and explosions
+        when leaving a quadrant.
+        """
+        self._torpedoes.clear()
+        self._misses.clear()
+        self._explosions.clear()
+
     def update(self, quadrant: Quadrant):
         self._torpedoes.update()
         self._explosions.update()
@@ -104,6 +113,11 @@ class EnterpriseTorpedoMediator(MissesMediator):
             #  TODO:  Fire only 'N' torpedoes at randomly selected enemies
             #
             for enemy in enemies:
+                if self._gameState.torpedoCount <= 0:
+                    self._soundMachine.playSound(SoundType.UnableToComply)
+                    self._messageConsole.displayMessage('You are out of photon torpedoes!!')
+                    break
+
                 endPoint: ArcadePoint = ArcadePoint(x=enemy.center_x, y=enemy.center_y)
 
                 clearLineOfSight: LineOfSightResponse = self._doWeHaveLineOfSight(quadrant, startingPoint, endPoint)

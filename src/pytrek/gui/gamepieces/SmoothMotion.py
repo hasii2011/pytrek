@@ -39,7 +39,7 @@ class SmoothMotion:
         """
         True if we are moving, else False
         """
-        self._destinationPoint: ArcadePoint = cast(ArcadePoint, None)
+        self._destinationPoint: ArcadePoint = cast(ArcadePoint, None)   # noqa
         """
         The arcade game library final destination screen position if the game piece is in motion
         """
@@ -144,14 +144,14 @@ class SmoothMotion:
             self._smoothMotionDebugOutput(f'spriteRotationAngle={spriteRotationAngle:.2f} imageRotation={self.imageRotation:.2f}')
 
         # Are we close enough to not need to rotate?
-        clockwise: bool = cast(bool, None)
         if abs(angleDiffRadians) <= rotationSpeedRadians:
             actualAngleRadians = targetAngleRadians            # Close enough, let's set our angle to the target
         else:
-            clockwise = self._rotateClockwise(angleDiffRadians=angleDiffRadians)
-
-        actualAngleRadians = self._correctRotation(actualAngleRadians=actualAngleRadians, rotationSpeedRadians=rotationSpeedRadians,
-                                                   targetAngleRadians=targetAngleRadians, clockwise=clockwise)
+            clockwise: bool = self._rotateClockwise(angleDiffRadians=angleDiffRadians)
+            actualAngleRadians = self._correctRotation(actualAngleRadians=actualAngleRadians,
+                                                       rotationSpeedRadians=rotationSpeedRadians,
+                                                       targetAngleRadians=targetAngleRadians,
+                                                       clockwise=clockwise)
 
         radianInfo: RadianInfo = RadianInfo(actualAngleRadians=actualAngleRadians, angleDiffRadians=angleDiffRadians)
 
@@ -195,13 +195,13 @@ class SmoothMotion:
             if self._smoothMotionCounter > SmoothMotion.SMOOTH_MOTION_MAX_UPDATE:
                 self._smoothMotionDebugOutput(f'Before: {gamePiece} ({gamePiece.center_x},{gamePiece.center_y}) destination ({destinationX},{destinationY})')
 
-        if abs(gamePiece.center_x - destinationX) < abs(gamePiece.change_x):
+        if abs(gamePiece.center_x - destinationX) <= abs(gamePiece.change_x):
             gamePiece.center_x = destinationX
         else:
             gamePiece.center_x += gamePiece.change_x
             moving = True
 
-        if abs(gamePiece.center_y - destinationY) < abs(gamePiece.change_y):
+        if abs(gamePiece.center_y - destinationY) <= abs(gamePiece.change_y):
             gamePiece.center_y = destinationY
         else:
             gamePiece.center_y += gamePiece.change_y
@@ -211,7 +211,7 @@ class SmoothMotion:
 
     def _correctRotation(self, actualAngleRadians, rotationSpeedRadians, targetAngleRadians, clockwise: bool):
 
-        if actualAngleRadians != rotationSpeedRadians and clockwise:
+        if actualAngleRadians != targetAngleRadians and clockwise:
             actualAngleRadians -= rotationSpeedRadians
         elif actualAngleRadians != targetAngleRadians:
             actualAngleRadians += rotationSpeedRadians

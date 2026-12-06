@@ -176,6 +176,8 @@ class QuadrantMediator(metaclass=SingletonV3):
             sectorCoordinates:  If specified this was an automatic move
         """
 
+        self._clearActiveWeapons()
+
         if sectorCoordinates is None:
             currentSectorCoordinates: Coordinates = self._intelligence.generateSectorCoordinates()
         else:
@@ -234,6 +236,17 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._epm.update()
         if quadrant.klingonCount == 0 and quadrant.commanderCount == 0 and quadrant.superCommanderCount == 0:
             self._gameState.shipCondition = ShipCondition.Green
+
+    def _clearActiveWeapons(self):
+        """
+        Removes in-flight torpedoes, followers, misses, explosions, and Phaser bolts
+        from the previous quadrant when entering a new quadrant.
+        """
+        self._ktm.clear()
+        self._ctm.clear()
+        self._stm.clear()
+        self._ptm.clear()
+        self._epm.clear()
 
     def _updateQuadrant(self, quadrant):
         for y in range(QUADRANT_ROWS):

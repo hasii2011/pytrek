@@ -71,6 +71,12 @@ class EnterprisePhaserMediator(BaseMediator):
     def update(self):
         self._phaserBolts.update()
 
+    def clear(self):
+        """
+        Clears all active Phaser bolts when leaving a quadrant.
+        """
+        self._phaserBolts.clear()
+
     def phaserFireTextures(self) -> TextureList:
         return self._phaserFireTextures
 

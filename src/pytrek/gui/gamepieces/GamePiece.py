@@ -60,3 +60,12 @@ class GamePiece(BaseGamePiece):
 
         arcadePoint: ArcadePoint = ArcadePoint(x=x, y=y)
         return arcadePoint
+
+    def __repr__(self) -> str:
+        """
+        Returns the concrete class name and object memory address.
+        """
+        pieceType: str = type(self).__name__
+        pieceId:   str = hex(id(self))
+
+        return f'{pieceType}(id={pieceId})'
