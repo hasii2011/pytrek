@@ -1,4 +1,6 @@
+
 from typing import List
+from typing import Tuple
 from typing import NewType
 
 from logging import Logger
@@ -11,6 +13,9 @@ from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import QUADRANT_GRID_WIDTH
+from pytrek.Constants import SCREEN_HEIGHT
+from pytrek.Constants import STATUS_VIEW_WIDTH
 from pytrek.Constants import SUPER_NOVA_INDICATOR
 
 from pytrek.engine.ArcadePoint import ArcadePoint
@@ -20,7 +25,11 @@ from pytrek.model.Coordinates import Coordinates
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
 
-SUPER_NOVA_X_ADJUSTMENT: int = 10
+SUPER_NOVA_X_ADJUSTMENT:   int            = 10
+GALAXY_FONT_SIZE:          int            = 14
+ANNOTATION_TOP_MARGIN:     int            = 50
+ANNOTATION_LINE_HEIGHT:    int            = 22
+ANNOTATION_HEADER_LINES:   Tuple[str, ...] = ('Enterprise', 'Quadrant', 'Coordinates')
 
 QUADRANT_SECTORS = NewType('QUADRANT_SECTORS', List[Text])
 GALAXY_GRID      = NewType('GALAXY_GRID', List[QUADRANT_SECTORS])
@@ -47,7 +56,9 @@ class GalaxyViewMediator(metaclass=SingletonV3):
         self._computer: Computer = Computer()
         self._galaxy:   Galaxy   = Galaxy()
 
-        self._quadrantGrid: GALAXY_GRID = self._initializeGalaxyTextGrid()
+        self._quadrantGrid:         GALAXY_GRID = self._initializeGalaxyTextGrid()
+        self._quadrantHeaderLabels: List[Text]  = self._initializeQuadrantHeaderLabels()
+        self._currentQuadrantText:  Text        = self._initializeCurrentQuadrantText()
 
     def draw(self, centerCoordinates: Coordinates):
 
@@ -85,6 +96,59 @@ class GalaxyViewMediator(metaclass=SingletonV3):
 
                     quadrantContents.draw()
 
+        self._drawEnterpriseLocation(centerCoordinates=centerCoordinates)
+
+    def _drawEnterpriseLocation(self, centerCoordinates: Coordinates):
+        """
+        Draws the Enterprise's current quadrant coordinates in the right panel
+        of the Galaxy Chart.
+        """
+        for label in self._quadrantHeaderLabels:
+            label.draw()
+
+        self._currentQuadrantText.text = str(centerCoordinates)
+        self._currentQuadrantText.draw()
+
+    def _initializeQuadrantHeaderLabels(self) -> List[Text]:
+        """
+        One time initialization of static header labels for the right-panel
+        current quadrant annotation.
+        """
+        labels: List[Text] = []
+        labelX: float = float(QUADRANT_GRID_WIDTH + (STATUS_VIEW_WIDTH / 2))
+        startY: float = float(SCREEN_HEIGHT - ANNOTATION_TOP_MARGIN)
+
+        for lineIndex, lineText in enumerate(ANNOTATION_HEADER_LINES):
+            labelY: float = startY - (lineIndex * ANNOTATION_LINE_HEIGHT)
+            label: Text = Text(
+                text=lineText,
+                x=labelX,
+                y=labelY,
+                color=color.WHITE,
+                font_size=GALAXY_FONT_SIZE,
+                anchor_x='center'
+            )
+            labels.append(label)
+
+        return labels
+
+    def _initializeCurrentQuadrantText(self) -> Text:
+        """
+        One time initialization of the dynamic Enterprise quadrant coordinate label.
+        """
+        labelX: float = float(QUADRANT_GRID_WIDTH + (STATUS_VIEW_WIDTH / 2))
+        labelY: float = float(SCREEN_HEIGHT - ANNOTATION_TOP_MARGIN - ((len(ANNOTATION_HEADER_LINES) + 1) * ANNOTATION_LINE_HEIGHT))
+
+        currentQuadrantText: Text = Text(
+            text='',
+            x=labelX,
+            y=labelY,
+            color=color.WHITE,
+            font_size=GALAXY_FONT_SIZE,
+            anchor_x='center'
+        )
+        return currentQuadrantText
+
     def _initializeGalaxyTextGrid(self)-> GALAXY_GRID:
         """
         One time initialization of arcade Text objects
@@ -105,7 +169,7 @@ class GalaxyViewMediator(metaclass=SingletonV3):
                     x=arcadePoint.x,
                     y=arcadePoint.y,
                     color=color.WHITE,
-                    font_size=14
+                    font_size=GALAXY_FONT_SIZE
                 )
                 row.append(quadrantContents)
             quadrantGrid.append(row)
