@@ -252,8 +252,9 @@ class EnterpriseMediator(MissesMediator):
         self.logger.info(f'Move Enterprise to: {directionData.coordinates}')
 
         self.__updateQuadrant(quadrant=quadrant, currentCoordinates=enterpriseCoordinates, targetCoordinates=directionData.coordinates)
-        quadrant.enterprise.inMotion   = True
+        quadrant.enterprise.destinationPoint = GamePiece.gamePositionToScreenPosition(gameCoordinates=directionData.coordinates)
         quadrant.enterpriseCoordinates = directionData.coordinates
+        quadrant.enterprise.inMotion   = True
 
         self._gameEngine.impulse(newCoordinates=directionData.coordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
         self._soundMachine.playSound(SoundType.EnterpriseBlocked)
