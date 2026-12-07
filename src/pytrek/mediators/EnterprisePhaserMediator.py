@@ -107,7 +107,9 @@ class EnterprisePhaserMediator(BaseMediator):
                 self._placePhaserBolt(enterprise=quadrant.enterprise, enemy=enemy)
                 self._soundMachine.playSound(soundType=SoundType.PhaserFired)
                 if enemy.power <= 0.0:
-                    self._killEnemy(quadrant=quadrant, enemy=enemy)
+                    self._killEnemy(enemy=enemy)
+
+            quadrant.removeDeadEnemies()
 
     def _placePhaserBolt(self, enterprise: Enterprise, enemy: Enemy):
 
@@ -165,7 +167,7 @@ class EnterprisePhaserMediator(BaseMediator):
         self._messageConsole.displayMessage(msg)
         self.logger.info(msg)
 
-    def _killEnemy(self, quadrant: Quadrant, enemy: Enemy):
+    def _killEnemy(self, enemy: Enemy):
         """
         Remove enemy from board and update the game engine
         Args:
@@ -176,8 +178,8 @@ class EnterprisePhaserMediator(BaseMediator):
 
         self._messageConsole.displayMessage(deadMsg)
         self.logger.info(deadMsg)
+        enemy.power = 0.0
         self._gameEngine.decrementEnemyCount(enemy=enemy)
-        quadrant.decrementEnemyCount(enemy=enemy)
 
         sprite: Sprite = cast(Sprite, enemy)
         sprite.remove_from_sprite_lists()

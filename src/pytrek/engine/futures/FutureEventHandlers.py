@@ -138,19 +138,23 @@ class FutureEventHandlers:
     def commanderDestroysBaseEventHandler(self, futureEvent: FutureEvent):
         from pytrek.engine.futures.EventEngine import EventEngine
 
-        self._messageConsole.displayMessage(f'Commander destroyed StarBase in {futureEvent.quadrantCoordinates}',
-                                            messageType=ConsoleMessageType.Warning)
-
-        quadrant: Quadrant = self._galaxy.getQuadrant(futureEvent.quadrantCoordinates)
-
-        assert quadrant.hasStarBase is True, 'Whoa!!  We do not have a quadrant'
-
-        #
-        # Dispose of the starbase
-        #
-        quadrant.hasStarBase = False
-        self._gameState.starBaseCount -= 1
         eventEngine: EventEngine = EventEngine()
+        quadrant:    Quadrant    = self._galaxy.getQuadrant(futureEvent.quadrantCoordinates)
+
+        if quadrant.hasStarBase is False or self._gameState.remainingCommanders == 0:
+            self.logger.info(f'StarBase in {futureEvent.quadrantCoordinates} already gone or no commanders remain; cancelling destroy event')
+        else:
+            self._messageConsole.displayMessage(f'Commander destroyed StarBase in {futureEvent.quadrantCoordinates}',
+                                                messageType=ConsoleMessageType.Warning)
+
+            #
+            # Dispose of the starbase
+            #
+            quadrant.hasStarBase = False
+            self._gameState.starBaseCount -= 1
+
+        # Always unschedule this one-shot event in both branches so EventEngine._checkEvents()
+        # does not re-fire it on subsequent ticks while currentStarDate >= eventStartDate.
         eventEngine.unScheduleEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
 
     def _decrementEnemyCount(self, quadrant: Quadrant, enemyName: str):

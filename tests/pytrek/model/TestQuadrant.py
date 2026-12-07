@@ -2,6 +2,10 @@
 from unittest import TestSuite
 from unittest import main as unitTestMain
 
+from pytrek.gui.gamepieces.commander.Commander import Commander
+from pytrek.gui.gamepieces.klingon.Klingon import Klingon
+from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
+
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.Sector import Sector
 from pytrek.model.SectorType import SectorType
@@ -31,6 +35,44 @@ class TestQuadrant(ProjectTestBase):
         self.assertEqual(sector.type, SectorType.EMPTY, "sector should be empty")
 
         self.logger.info(f'retrieved sector: {sector}')
+
+    def testRemoveDeadEnemiesDecrementsCorrectCounters(self):
+        """
+        Verify removeDeadEnemies removes enemies with power <= 0, decrements
+        the counter matching each enemy type, clears the sector, and never
+        drives counts negative on repeated calls.
+        """
+        coordinates:    Coordinates    = Coordinates(5, 6)
+        quadrant:       Quadrant       = Quadrant(coordinates=coordinates)
+        klingon:        Klingon        = quadrant.addKlingon()
+        commander:      Commander      = quadrant.addCommander()
+        superCommander: SuperCommander = quadrant.addSuperCommander()
+
+        klingon.power = -25.0
+        commander.power = 0.0
+
+        quadrant.removeDeadEnemies()
+
+        self.assertEqual(0, quadrant.klingonCount, 'Dead Klingon should decrement klingonCount to 0')
+        self.assertEqual(0, quadrant.commanderCount, 'Dead Commander should decrement commanderCount to 0')
+        self.assertEqual(1, quadrant.superCommanderCount, 'Live SuperCommander should remain counted')
+        self.assertEqual(0, len(quadrant.klingons), 'Dead Klingon should be removed from klingons list')
+        self.assertEqual(0, len(quadrant.commanders), 'Dead Commander should be removed from commanders list')
+        self.assertEqual(1, len(quadrant.superCommanders), 'Live SuperCommander should remain in list')
+
+        klingonSector: Sector = quadrant.getSector(klingon.gameCoordinates)
+        commanderSector: Sector = quadrant.getSector(commander.gameCoordinates)
+        self.assertEqual(SectorType.EMPTY, klingonSector.type, 'Dead Klingon sector should be empty')
+        self.assertIsNone(klingonSector.sprite, 'Dead Klingon sector sprite should be cleared')
+        self.assertEqual(SectorType.EMPTY, commanderSector.type, 'Dead Commander sector should be empty')
+        self.assertIsNone(commanderSector.sprite, 'Dead Commander sector sprite should be cleared')
+
+        # Repeated cleanup must be idempotent and never drive counts negative
+        quadrant.removeDeadEnemies()
+        self.assertEqual(0, quadrant.klingonCount, 'Repeated cleanup must not drive klingonCount negative')
+        self.assertEqual(0, quadrant.commanderCount, 'Repeated cleanup must not drive commanderCount negative')
+        self.assertEqual(1, quadrant.superCommanderCount, 'Live SuperCommander must remain intact')
+        self.assertGreater(superCommander.power, 0.0, 'Live SuperCommander should still have positive power')
 
 
 def suite() -> TestSuite:

@@ -36,7 +36,7 @@ class EventCreator:
         ```
         """
 
-        elapsedStarDates:    float       = self._intelligence.exponentialRandom(0.5 * self._gameState.remainingGameTime)
+        elapsedStarDates:    float       = self._intelligence.exponentialRandom(0.5 * self._gameState.initialGameTime)
         eventStarDate:       float       = self._gameState.starDate + elapsedStarDates
         quadrantCoordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
 
@@ -51,8 +51,8 @@ class EventCreator:
         schedule(FBATTAK, tk.expran(0.3*game.intime));
         ```
         """
-        self.logger.info(f'{self._gameState.remainingGameTime=}')
-        elapsedStarDates: float       = self._intelligence.exponentialRandom(0.3 * self._gameState.remainingGameTime)
+        self.logger.info(f'{self._gameState.initialGameTime=}')
+        elapsedStarDates: float       = self._intelligence.exponentialRandom(0.3 * self._gameState.initialGameTime)
         eventStarDate:    float       = self._gameState.starDate + elapsedStarDates
         coordinates:      Coordinates = self._galaxy.getStarBaseCoordinates()
 
@@ -76,7 +76,7 @@ class EventCreator:
         schedule(FTBEAM, tk.expran(1.5 * (game.intime / game.state.remcom)));
         ```
         """
-        inTime:              float       = self._gameState.remainingGameTime
+        inTime:              float       = self._gameState.initialGameTime
         remainingCommanders: int         = self._gameState.remainingCommanders
 
         if remainingCommanders == 0:

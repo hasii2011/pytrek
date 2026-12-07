@@ -34,30 +34,45 @@ LEFT_MARGIN:  int = 10
 RIGHT_MARGIN: int = 10
 
 CommandEnteredCallback = Callable[[str], None]
+IsBlockedCallback      = Callable[[], bool]
 
 
 class CommandInputText(UIInputText):
 
-    def __init__(self, commandEnteredCallback: CommandEnteredCallback, **kwargs):
+    def __init__(self, commandEnteredCallback: CommandEnteredCallback, isBlockedCallback: IsBlockedCallback, **kwargs):
         """
 
         Args:
             commandEnteredCallback:
+            isBlockedCallback:
             **kwargs:
         """
         super().__init__(**kwargs)
-        self._callback: CommandEnteredCallback = commandEnteredCallback
+        self._callback:          CommandEnteredCallback = commandEnteredCallback
+        self._isBlockedCallback: IsBlockedCallback      = isBlockedCallback
 
     def on_event(self, event: UIEvent) -> bool | None:
 
-        if isinstance(event, UIKeyPressEvent):
-            if event.symbol in (arcadeKey.ENTER, arcadeKey.RETURN):
-                capturedText = self.text
+        eventHandled: bool | None = None
+
+        if self._isBlockedCallback() is False:
+            if isinstance(event, UIKeyPressEvent) and event.symbol in (arcadeKey.ENTER, arcadeKey.RETURN):
+                capturedText: str = self.text
                 self.text = ''
                 self._callback(capturedText)
-                return True
+                eventHandled = True
+            else:
+                eventHandled = super().on_event(event)
 
-        return super().on_event(event)
+        return eventHandled
+
+    def deactivate(self):
+        """
+        Keep the command input active even when the user clicks elsewhere on
+        the game board (e.g., QuadrantSection) so keyboard commands work immediately
+        without having to click back inside the text box.
+        """
+        pass
 
     def do_render_focus(self, surface):
         """
@@ -122,6 +137,7 @@ class CommandInputSection(BaseSection):
         # noinspection SpellCheckingInspection
         self._inputField: CommandInputText = CommandInputText(
             commandEnteredCallback=self._onCommandEntered,
+            isBlockedCallback=self._isModalOverlayActive,
             text='',
             width=INPUT_WIDTH,
             text_color=color.WHITE,
@@ -142,12 +158,28 @@ class CommandInputSection(BaseSection):
         self.logger.info(f'Command entered: {command}')
         self._callback(command)
 
+    def _isModalOverlayActive(self) -> bool:
+        """
+        Returns True if any modal overlay section (Galaxy Chart, Long-Range Scan,
+        Warp Effect, Device Status) is currently enabled.
+        """
+        isModalActive: bool = False
+
+        if self.section_manager is not None:
+            for section in self.section_manager.sections:
+                if section.modal is True and section.enabled is True:
+                    isModalActive = True
+                    break
+
+        return isModalActive
+
     def on_draw(self):
         self.drawDebug()
         self._uiManager.draw()
 
     def on_show_section(self):
         self._uiManager.enable()
+        self._inputField.activate()
         self._inputField.focused = True
 
     def on_hide_section(self):

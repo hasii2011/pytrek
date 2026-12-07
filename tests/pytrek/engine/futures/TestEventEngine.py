@@ -116,6 +116,17 @@ class TestEventEngine(ProjectTestBase):
             self.logger.error(f'{self._eventEngine=}')
         self.assertTrue(newFireDate > fireDate, 'It was supposed to be rescheduled')
 
+    def testSuperNovaScheduledInFutureWhenRemainingTimeDepleted(self):
+
+        savedRemainingTime: float = self._gameState.remainingGameTime
+        self._gameState.remainingGameTime = -5.0
+
+        superNovaEvent: FutureEvent = self._eventEngine._eventCreator.createSuperNovaEvent()
+
+        self._gameState.remainingGameTime = savedRemainingTime
+
+        self.assertGreater(superNovaEvent.starDate, self._gameState.starDate, 'Supernova must schedule in the future using initialGameTime')
+
     @classmethod
     def _setupGame(cls):
         """

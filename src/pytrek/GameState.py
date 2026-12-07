@@ -76,7 +76,8 @@ class GameState(metaclass=SingletonV3):
         self._starDate:     float      = intelligence.generateInitialStarDate()
         self._opTime:       float      = 0.0
 
-        self._remainingGameTime:   float = intelligence.generateInitialGameTime()
+        self._initialGameTime:     float = intelligence.generateInitialGameTime()
+        self._remainingGameTime:   float = self._initialGameTime
         self._remainingKlingons:   int   = intelligence.generateInitialKlingonCount(gameType=gameType, playerType=playerType)
         self._remainingCommanders: int   = intelligence.generateInitialCommanderCount(playerType=playerType, generatedKlingons=self._remainingKlingons)
 
@@ -158,6 +159,10 @@ class GameState(metaclass=SingletonV3):
     @starDate.setter
     def starDate(self, theNewValue: float):
         self._starDate = theNewValue
+
+    @property
+    def initialGameTime(self) -> float:
+        return self._initialGameTime
 
     @property
     def remainingGameTime(self) -> float:
@@ -364,6 +369,7 @@ class GameState(metaclass=SingletonV3):
             'shieldEnergy':               self.shieldEnergy,
             'opTime':                     self.opTime,
             'starDate':                   self.starDate,
+            'initialGameTime':            self.initialGameTime,
             'remainingGameTime':          self.remainingGameTime,
             'remainingResources':         self.remainingResources,
             'remainingKlingons':          self.remainingKlingons,
@@ -385,6 +391,10 @@ class GameState(metaclass=SingletonV3):
         self.opTime                     = float(gStateDict['opTime'])
         self.starDate                   = float(gStateDict['starDate'])
         self._remainingGameTime         = float(gStateDict['remainingGameTime'])
+        if 'initialGameTime' in gStateDict:
+            self._initialGameTime = float(gStateDict['initialGameTime'])
+        else:
+            self._initialGameTime = self._remainingGameTime
         self.remainingKlingons          = int(gStateDict['remainingKlingons'])
         self.remainingCommanders        = int(gStateDict['remainingCommanders'])
         self.remainingSuperCommanders   = int(gStateDict['remainingSuperCommanders'])

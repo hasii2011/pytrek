@@ -415,21 +415,32 @@ class Quadrant:
         sector.sprite = superCommander
         return superCommander
 
-    def _removeZombies(self, enemies: Enemies):
+    def _removeZombies(self, enemies: Enemies) -> Enemies:
+        """
+        Filters out destroyed enemies (power <= 0.0) from the given enemy list,
+        decrements the matching quadrant enemy counter, and clears each dead
+        enemy's sector.
 
-        liveKlingons: Enemies = Enemies([])
+        Args:
+            enemies: The list of enemies to inspect and prune.
+
+        Returns: The remaining live enemies.
+        """
+
+        liveEnemies: Enemies = Enemies([])
 
         for zombie in enemies:
             enemy: Enemy = cast(Enemy, zombie)
-            if enemy.power == 0:
+            if enemy.power <= 0.0:
                 self.logger.info(f'Found dead enemy: {enemy.id}')
-                self._klingonCount -= 1
+                self.decrementEnemyCount(enemy=enemy)
                 sector: Sector = self.getSector(enemy.gameCoordinates)
                 sector.type = SectorType.EMPTY
+                sector.sprite = cast(GamePiece, None)
             else:
-                liveKlingons.append(enemy)
+                liveEnemies.append(enemy)
 
-        return liveKlingons
+        return liveEnemies
 
     def _createQuadrant(self):
         for y in range(QUADRANT_ROWS):
