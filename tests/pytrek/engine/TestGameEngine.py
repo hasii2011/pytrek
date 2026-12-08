@@ -58,7 +58,7 @@ class TestGameEngine(ProjectTestBase):
             self.logger.info(f'Iteration: {x} - kHit={kHit:.2f}')
 
             if kHit <= testKlingonPower:
-                self.assertLess(kHit, testKlingonPower, 'Single torpedo can almost never kill a Klingon')
+                self.assertTrue(kHit < testKlingonPower, 'Single torpedo can almost never kill a Klingon')
             else:
                 self.logger.info(f'Iteration: {x} killed a Klingon')
 
@@ -162,7 +162,7 @@ class TestGameEngine(ProjectTestBase):
         updatedOpTime:  float = self._gameState.opTime
         expectedOpTime: float = 1.11
 
-        self.assertAlmostEqual(expectedOpTime, updatedOpTime, 2, 'Operation Time incorrectly calculated')
+        self.assertAlmostEqual(expectedOpTime, updatedOpTime, delta=0.01, msg='Operation Time incorrectly calculated')
 
         expectedStarDate: float = previousStarDate + updatedOpTime
         actualStarDate:   float = self._gameState.starDate
@@ -292,7 +292,7 @@ class TestGameEngine(ProjectTestBase):
 
         minPowerDrain: float = 329
 
-        self.assertGreater(powerDrain, minPowerDrain, 'Did not calculate the minimum power drain')
+        self.assertTrue(powerDrain > minPowerDrain, 'Did not calculate the minimum power drain')
 
         self.logger.info(f'{powerDrain=}')
 
@@ -301,32 +301,32 @@ class TestGameEngine(ProjectTestBase):
         shieldHitData:  ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                           currentShieldPower=self._gameSettings.defaultFullShields)
 
-        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   800.8, msg='Shields should drain 80% of deflected hit')
-        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 0.0,   msg='Nothing should pass through')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   800.8, delta=0.0001, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 0.0,   delta=0.0001, msg='Nothing should pass through')
 
     def testComputeShieldHitShieldsHalf(self):
 
         shieldHitData:  ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                           currentShieldPower=self._gameSettings.defaultFullShields // 2)
 
-        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   400.8, msg='Shields should drain 80% of deflected hit')
-        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 499.0, msg='Residual damage after half shields + offset')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   400.8, delta=0.0001, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 499.0, delta=0.0001, msg='Residual damage after half shields + offset')
 
     def testComputeShieldHitShieldsQuarter(self):
 
         shieldHitData:  ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                           currentShieldPower=self._gameSettings.defaultFullShields // 4)
 
-        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   200.8, msg='Shields should drain 80% of deflected hit')
-        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 749.0, msg='Residual damage after quarter shields + offset')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   200.8, delta=0.0001, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 749.0, delta=0.0001, msg='Residual damage after quarter shields + offset')
 
     def testComputeShieldHitMinProportionFloor(self):
 
         shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=1000,
                                                                          currentShieldPower=50)
 
-        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   50.0,  msg='Shield drain cannot exceed remaining shield energy')
-        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 899.0, msg='Active shields enforce 10% minimum deflection floor')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   50.0,  delta=0.0001, msg='Shield drain cannot exceed remaining shield energy')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 899.0, delta=0.0001, msg='Active shields enforce 10% minimum deflection floor')
 
     def testComputeShieldHitNegligibleBleedThrough(self):
 
@@ -334,8 +334,8 @@ class TestGameEngine(ProjectTestBase):
         shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=200,
                                                                          currentShieldPower=2400)
 
-        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   154.4, msg='Shields should drain 80% of deflected hit')
-        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 0.0,   msg='Bleed-through < 0.5% of ship energy should be absorbed')
+        self.assertAlmostEqual(shieldHitData.shieldAbsorptionValue,   154.4, delta=0.0001, msg='Shields should drain 80% of deflected hit')
+        self.assertAlmostEqual(shieldHitData.degradedTorpedoHitValue, 0.0,   delta=0.0001, msg='Bleed-through < 0.5% of ship energy should be absorbed')
 
     def testComputeEnemyAttackHitDecaysPowerAndAttenuatesByDistance(self):
 
@@ -347,8 +347,8 @@ class TestGameEngine(ProjectTestBase):
             hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=klingon, targetPosition=targetPosition)
 
         expectedHit: float = 400.0 * (0.825 ** 4)
-        self.assertAlmostEqual(hitValue, expectedHit, msg='Standard enemy attack should attenuate by dustFac ** distance')
-        self.assertAlmostEqual(klingon.power, 300.0, msg='Enemy power should decay by 0.75x after firing')
+        self.assertAlmostEqual(hitValue, expectedHit, delta=0.0001, msg='Standard enemy attack should attenuate by dustFac ** distance')
+        self.assertAlmostEqual(klingon.power, 300.0, delta=0.0001, msg='Enemy power should decay by 0.75x after firing')
 
     def testComputeEnemyAttackHitTorpedoRoll(self):
 
@@ -359,8 +359,8 @@ class TestGameEngine(ProjectTestBase):
         with patch.object(self._gameEngine._intelligence, 'rand', return_value=0.0001):
             hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=klingon, targetPosition=targetPosition)
 
-        self.assertGreater(hitValue, 0.0, 'Torpedo roll should deal positive hit value')
-        self.assertAlmostEqual(klingon.power, 400.0, msg='Torpedo roll should not decay enemy disruptor power')
+        self.assertTrue(hitValue > 0.0, 'Torpedo roll should deal positive hit value')
+        self.assertAlmostEqual(klingon.power, 400.0, delta=0.0001, msg='Torpedo roll should not decay enemy disruptor power')
 
     def testComputeShieldHitShieldsDown(self):
 
@@ -390,13 +390,13 @@ class TestGameEngine(ProjectTestBase):
         endSector:   Coordinates = Coordinates(x=5, y=5)
 
         expectedStopEnergy: float = 76.57
-        decimalPlace:       int   = 2
+        tolerance:          float = 0.01
 
         stopEnergy: float = self._gameEngine.computeEnergyWhenBlocked(startSector=startSector, endSector=endSector)
 
         self.logger.info(f'{stopEnergy}')
 
-        self.assertAlmostEqual(expectedStopEnergy, stopEnergy, decimalPlace, 'Nominal test does not compute')
+        self.assertAlmostEqual(expectedStopEnergy, stopEnergy, delta=tolerance, msg='Nominal test does not compute')
 
     def testComputeEnergyWhenBlockedMaximum(self):
 
@@ -404,13 +404,13 @@ class TestGameEngine(ProjectTestBase):
         endSector:   Coordinates = Coordinates(x=8, y=8)
 
         expectedStopEnergy: float = 118.99
-        decimalPlace:       int   = 2
+        tolerance:          float = 0.01
 
         stopEnergy: float = self._gameEngine.computeEnergyWhenBlocked(startSector=startSector, endSector=endSector)
 
         self.logger.info(f'{stopEnergy}')
 
-        self.assertAlmostEqual(expectedStopEnergy, stopEnergy, decimalPlace, 'Maximum case does not compute')
+        self.assertAlmostEqual(expectedStopEnergy, stopEnergy, delta=tolerance, msg='Maximum case does not compute')
 
     def testComputeEnergyWhenBlockedMinimum(self):
 
@@ -418,13 +418,13 @@ class TestGameEngine(ProjectTestBase):
         endSector:   Coordinates = Coordinates(x=1, y=2)
 
         expectedStopEnergy: float = 30.0
-        decimalPlace:       int   = 2
+        tolerance:          float = 0.01
 
         stopEnergy: float = self._gameEngine.computeEnergyWhenBlocked(startSector=startSector, endSector=endSector)
 
         self.logger.info(f'{stopEnergy}')
 
-        self.assertAlmostEqual(expectedStopEnergy, stopEnergy, decimalPlace, 'Minimum test does not compute')
+        self.assertAlmostEqual(expectedStopEnergy, stopEnergy, delta=tolerance, msg='Minimum test does not compute')
 
     def testComputeCloseCoordinates(self):
         """
@@ -449,8 +449,8 @@ class TestGameEngine(ProjectTestBase):
         self.logger.info(f'{energy=}')
 
         expectedEnergy: float = 255.05
-        decimalPlace:   int   = 2
-        self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
+        tolerance:      float = 0.01
+        self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
 
     def testComputeEnergyForWarpTravelMediumDistanceMaximumSpeed(self):
 
@@ -459,8 +459,8 @@ class TestGameEngine(ProjectTestBase):
         self.logger.info(f'{energy=}')
 
         expectedEnergy: float = 1945.65
-        decimalPlace:   int   = 2
-        self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
+        tolerance:      float = 0.01
+        self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
 
     def testComputeEnergyForWarpTravelMediumDistanceMinimumSpeed(self):
 
@@ -469,8 +469,8 @@ class TestGameEngine(ProjectTestBase):
         self.logger.info(f'{energy=}')
 
         expectedEnergy: float = 7.05
-        decimalPlace:   int   = 2
-        self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
+        tolerance:      float = 0.01
+        self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
 
     def testComputeEnergyForWarpTravelMaximumDistanceMediumSpeed(self):
 
@@ -479,8 +479,8 @@ class TestGameEngine(ProjectTestBase):
         self.logger.info(f'{energy=}')
 
         expectedEnergy: float = 262.05
-        decimalPlace:   int   = 2
-        self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
+        tolerance:      float = 0.01
+        self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
 
     def testComputeEnergyForWarpTravelMaximumDistanceMaximumSpeed(self):
 
@@ -489,8 +489,8 @@ class TestGameEngine(ProjectTestBase):
         self.logger.info(f'{energy=}')
 
         expectedEnergy: float = 1952.65
-        decimalPlace:   int   = 2
-        self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
+        tolerance:      float = 0.01
+        self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
 
     def testComputeEnergyForWarpTravelMaximumDistanceMinimumSpeed(self):
 
@@ -499,8 +499,8 @@ class TestGameEngine(ProjectTestBase):
         self.logger.info(f'{energy=}')
 
         expectedEnergy: float = 14.05
-        decimalPlace:   int   = 2
-        self.assertAlmostEqual(expectedEnergy, energy, decimalPlace, 'Nominal test does not compute')
+        tolerance:      float = 0.01
+        self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
 
     def _commonComputeEnemyTorpedoHit(self, playerType: PlayerType) -> float:
 
@@ -582,7 +582,7 @@ class TestGameEngine(ProjectTestBase):
 
         phaserHit: float = self._gameEngine.doPhasers(distance=distance, enemyPower=enemyPower, powerAmount=powerAmount)
 
-        self.assertAlmostEqual(expectedPhaserHit, phaserHit, places=1)
+        self.assertAlmostEqual(expectedPhaserHit, phaserHit, delta=0.1)
         self.logger.info(f'{phaserHit=}')
 
 

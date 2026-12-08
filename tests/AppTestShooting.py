@@ -172,7 +172,7 @@ class AppTestShooting(View):
                                                             bottom=COMMAND_SECTION_HEIGHT,
                                                             height=CONSOLE_SECTION_HEIGHT,
                                                             width=SCREEN_WIDTH,
-                                                            accept_keyboard_events=True
+                                                            accept_keyboard_keys=True
                                                             )
 
         self._messageConsoleProxy = MessageConsoleProxy()
@@ -181,12 +181,12 @@ class AppTestShooting(View):
         self._statusConsole = StatusConsoleSection(left=QUADRANT_GRID_WIDTH,
                                                    bottom=SCREEN_HEIGHT - QUADRANT_GRID_HEIGHT,
                                                    height=QUADRANT_GRID_HEIGHT + CONSOLE_SECTION_HEIGHT, width=STATUS_VIEW_WIDTH,
-                                                   accept_keyboard_events=True)
+                                                   accept_keyboard_keys=True)
 
         self._quadrantSection = QuadrantSection(left=0,
                                                 bottom=SCREEN_HEIGHT - QUADRANT_GRID_HEIGHT,
                                                 height=QUADRANT_GRID_HEIGHT, width=QUADRANT_GRID_WIDTH,
-                                                accept_keyboard_events=True)
+                                                accept_keyboard_keys=True)
 
         self.section_manager.add_section(self._quadrantSection)
         self.section_manager.add_section(self._statusConsole)
@@ -333,7 +333,7 @@ class AppTestShooting(View):
         epm.firePhasers(quadrant=self._quadrant)
 
     # noinspection PyUnusedLocal
-    def _noOp(self, destinationCoordinates: Coordinates) -> None:
+    def _noOp(self, quadrantCoordinates: Coordinates, sectorCoordinates: Coordinates):
         self.logger.warning(f'******** How did we warp? *************')
 
     def __fireEnemyTorpedo(self, torpedoMediator: BaseTorpedoMediator, enemySprites: SpriteList, rotationAngle: int = 0):

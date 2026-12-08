@@ -123,7 +123,7 @@ class EventEngine(metaclass=SingletonV3):
         self.logger.debug(f'{deltaTime:0.3f}')
 
         currentStarDate: float = self._gameState.starDate
-        self.logger.info(f'Event engine running - currentStarDate: {currentStarDate:0.3f}')
+        self.logger.debug(f'Event engine running - currentStarDate: {currentStarDate:0.3f}')
         self._checkEvents(currentStarDate=currentStarDate)
 
     def _checkEvents(self, currentStarDate: float):
@@ -149,7 +149,7 @@ class EventEngine(metaclass=SingletonV3):
 
     def _fireEvent(self, eventToFire: FutureEvent):
 
-        self.logger.info(f'{eventToFire=}')
+        self.logger.debug(f'{eventToFire=}')
         if eventToFire.callback is not None:
             eventToFire.callback(eventToFire)
 

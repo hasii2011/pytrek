@@ -278,6 +278,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         I could not in good conscience duplicate this code three times;  I know it is
         very 'Pythonic', but very high maintenance
         """
+        assert fEvent.quadrantCoordinates is not None, 'Test event must have quadrant coordinates'
         quadrant: Quadrant = self._galaxy.getQuadrant(fEvent.quadrantCoordinates)
         gsPropertyName: str = f'remaining{enemyName}s'
         qPropertyName:  str = f'{enemyName[0].lower()}{enemyName[1:]}Count'

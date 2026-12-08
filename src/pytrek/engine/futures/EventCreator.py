@@ -51,7 +51,7 @@ class EventCreator:
         schedule(FBATTAK, tk.expran(0.3*game.intime));
         ```
         """
-        self.logger.info(f'{self._gameState.initialGameTime=}')
+        self.logger.debug(f'{self._gameState.initialGameTime=}')
         elapsedStarDates: float       = self._intelligence.exponentialRandom(0.3 * self._gameState.initialGameTime)
         eventStarDate:    float       = self._gameState.starDate + elapsedStarDates
         coordinates:      Coordinates = self._galaxy.getStarBaseCoordinates()
