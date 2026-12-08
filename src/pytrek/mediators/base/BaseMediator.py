@@ -43,7 +43,8 @@ class BaseMediator:
         destinationPoint: ArcadePoint = ArcadePoint(x=target.center_x,  y=target.center_y)
 
         normalAngle: float = self._computer.computeAngleToTarget(shooter=currentPoint, deadMeat=destinationPoint)
-        shooter.angle = normalAngle + rotationAngle
+        # Arcade 3.x Sprite.angle rotates clockwise while computeAngleToTarget (atan2) returns counter-clockwise degrees
+        shooter.angle = (-(normalAngle + rotationAngle)) % 360.0
 
         self._baseMediatorLogger.info(f'{normalAngle=} -  {shooter.angle=}')
 
