@@ -12,7 +12,6 @@ from pytrek.Constants import QUADRANT_ROWS
 from pytrek.gui.gamepieces.StarBase import StarBase
 from pytrek.gui.gamepieces.commander.Commander import Commander
 from pytrek.gui.gamepieces.Enterprise import Enterprise
-from pytrek.gui.gamepieces.GamePiece import GamePiece
 from pytrek.gui.gamepieces.GamePieceTypes import Enemies
 from pytrek.gui.gamepieces.GamePieceTypes import Enemy
 
@@ -63,19 +62,19 @@ class Quadrant:
         self._commanders:      Enemies = Enemies([])
         self._superCommanders: Enemies = Enemies([])
 
-        self._planet:   Planet = cast(Planet, None)         # noqa
-        self._starBase: StarBase = cast(StarBase, None)     # noqa
+        self._planet:   Planet | None   = None
+        self._starBase: StarBase | None = None
 
-        self._enterprise:            Enterprise  = cast(Enterprise, None)       # noqa
-        self._enterpriseCoordinates: Coordinates = cast(Coordinates, None)      # noqa
-        self._starBaseCoordinates:   Coordinates = cast(Coordinates, None)      # noqa
+        self._enterprise:            Enterprise | None  = None
+        self._starBaseCoordinates:   Coordinates | None = None
+        self._enterpriseCoordinates: Coordinates | None = None
 
         self._createQuadrant()
 
     def placeEnterprise(self, enterprise: Enterprise, coordinates: Coordinates):
         """
-        Explicitly place the Enterprise;   Since only one it is possible to have doppelganger Enterprises'
-        from alternate timelines;  Hopefully, not woke timelines.
+        Explicitly place the Enterprise;   Since only there can be only one it is not possible to
+        have doppelganger Enterprise's from alternate timelines;  Hopefully, not woke timelines.
 
         Args:
             enterprise:     The fighting ship to place in this quadrant
@@ -84,10 +83,10 @@ class Quadrant:
         """
         if self._enterpriseCoordinates is not None:
 
-            oldEnterpriseRow = self._sectors[coordinates.y]
+            oldEnterpriseRow = self._sectors[self._enterpriseCoordinates.y]
             oldSector: Sector = oldEnterpriseRow[self._enterpriseCoordinates.x]
-            oldSector.type = SectorType.EMPTY
-            oldSector.sprite = cast(GamePiece, None)        # noqa
+            oldSector.type   = SectorType.EMPTY
+            oldSector.sprite = None
 
         self.logger.debug(f"Placing enterprise @quadrant: {coordinates}")
 
@@ -121,10 +120,12 @@ class Quadrant:
 
         Returns:  The Enterprise Sprite
         """
+        assert self._enterprise is not None, 'Developer Error'
         return self._enterprise
 
     @property
-    def enterpriseCoordinates(self):
+    def enterpriseCoordinates(self) -> Coordinates:
+        assert self._enterpriseCoordinates is not None, 'Developer Error'
         return self._enterpriseCoordinates
 
     @enterpriseCoordinates.setter
@@ -214,10 +215,12 @@ class Quadrant:
 
     @property
     def planet(self) -> Planet:
+        assert self._planet is not None, 'Developer Error'
         return self._planet
 
     @property
     def starBase(self) -> StarBase:
+        assert self._starBase is not None, 'Developer Error'
         return self._starBase
 
     def getSector(self, sectorCoordinates: Coordinates) -> Sector:
@@ -335,7 +338,7 @@ class Quadrant:
 
         self._starBaseCoordinates = sector.coordinates
 
-        self._starBase = StarBase(sectorCoordinates=self._starBaseCoordinates)
+        self._starBase = StarBase(sectorCoordinates=sector.coordinates)
 
         sector.sprite = self._starBase
 
@@ -365,9 +368,10 @@ class Quadrant:
         moveInterval: int      = self._intelligence.computeKlingonMoveInterval()
         klingon     = Klingon(coordinates=sector.coordinates, moveInterval=moveInterval)
 
-        klingon.power          = self._intelligence.computeKlingonPower()
-        klingon.firingInterval = self._intelligence.computeKlingonFiringInterval()
-        klingon.lastTimeCheck  = round(self._gameEngine.gameClock // 1000)
+        klingon.power             = self._intelligence.computeKlingonPower()
+        klingon.firingInterval    = self._intelligence.computeKlingonFiringInterval()
+        klingon.lastTimeCheck     = round(self._gameEngine.gameClock)
+        klingon.timeSinceMovement = self._gameEngine.gameClock
 
         sector.sprite = klingon
 
@@ -390,8 +394,9 @@ class Quadrant:
         commander:    Commander = Commander(coordinates=sector.coordinates, moveInterval=moveInterval)
         cPower:       float     = self._intelligence.computeCommanderPower(playerType=self._gameSettings.playerType)
 
-        commander.power = cPower
+        commander.power             = cPower
         commander.firingInterval    = self._intelligence.computeCommanderFiringInterval()
+        commander.lastTimeCheck     = round(self._gameEngine.gameClock)
         commander.timeSinceMovement = self._gameEngine.gameClock
 
         sector.sprite = commander
@@ -410,6 +415,7 @@ class Quadrant:
 
         superCommander.power             = self._intelligence.computeSuperCommanderPower(playerType=self._gameSettings.playerType)
         superCommander.firingInterval    = self._intelligence.computeSuperCommanderFiringInterval()
+        superCommander.lastTimeCheck     = round(self._gameEngine.gameClock)
         superCommander.timeSinceMovement = self._gameEngine.gameClock
 
         sector.sprite = superCommander
@@ -430,13 +436,13 @@ class Quadrant:
         liveEnemies: Enemies = Enemies([])
 
         for zombie in enemies:
-            enemy: Enemy = cast(Enemy, zombie)
+            enemy: Enemy = zombie
             if enemy.power <= 0.0:
                 self.logger.info(f'Found dead enemy: {enemy.id}')
                 self.decrementEnemyCount(enemy=enemy)
                 sector: Sector = self.getSector(enemy.gameCoordinates)
-                sector.type = SectorType.EMPTY
-                sector.sprite = cast(GamePiece, None)
+                sector.type   = SectorType.EMPTY
+                sector.sprite = None
             else:
                 liveEnemies.append(enemy)
 
@@ -448,7 +454,7 @@ class Quadrant:
             for x in range(QUADRANT_COLUMNS):
 
                 coordinates: Coordinates = Coordinates(x=x, y=y)
-                sector: Sector = Sector(sprite=cast(GamePiece, None), type=SectorType.EMPTY, coordinates=coordinates)   # noqa
+                sector: Sector = Sector(sprite=None, type=SectorType.EMPTY, coordinates=coordinates)
                 row.append(sector)
                 self.logger.debug(f'Created empty sector ({x},{y})')
             self._sectors.append(row)

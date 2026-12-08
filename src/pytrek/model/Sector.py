@@ -1,5 +1,4 @@
 
-from typing import cast
 from dataclasses import field
 
 from dataclasses import dataclass
@@ -15,7 +14,7 @@ from pytrek.model.SectorType import SectorType
 @dataclass(repr=True)
 class Sector:
 
-    sprite:      BaseGamePiece = cast(BaseGamePiece, None)
+    sprite:      BaseGamePiece | None = None
     type:        SectorType    = SectorType.EMPTY
     coordinates: Coordinates   = field(default_factory=coordinateFactory)
 

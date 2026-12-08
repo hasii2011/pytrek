@@ -14,6 +14,7 @@ from codeallybasic.SingletonV3 import SingletonV3
 from pytrek.Constants import APPLICATION_NAME
 from pytrek.Constants import GAME_SETTINGS_FILE_NAME
 
+from pytrek.engine.EnemyMovementMode import EnemyMovementMode
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
 
@@ -56,9 +57,10 @@ SECTION_POWER: ValueDescriptions = ValueDescriptions(
 
 SECTION_GAME_LEVEL: ValueDescriptions = ValueDescriptions(
     {
-        KeyName('playerType'):  ValueDescription(defaultValue=PlayerType.Good.name,     enumUseName=True, deserializer=PlayerType.toEnum),
-        KeyName('gameType'):    ValueDescription(defaultValue=GameType.Short.name,      enumUseName=True, deserializer=GameType.toEnum),
-        KeyName('soundVolume'): ValueDescription(defaultValue=SoundVolume.Medium.name,  enumUseName=True, deserializer=SoundVolume.toEnum),
+        KeyName('playerType'):        ValueDescription(defaultValue=PlayerType.Good.name,             enumUseName=True, deserializer=PlayerType.toEnum),
+        KeyName('gameType'):          ValueDescription(defaultValue=GameType.Short.name,              enumUseName=True, deserializer=GameType.toEnum),
+        KeyName('soundVolume'):       ValueDescription(defaultValue=SoundVolume.Medium.name,          enumUseName=True, deserializer=SoundVolume.toEnum),
+        KeyName('enemyMovementMode'): ValueDescription(defaultValue=EnemyMovementMode.TurnBased.name, enumUseName=True, deserializer=EnemyMovementMode),
     }
 )
 

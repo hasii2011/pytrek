@@ -2,32 +2,29 @@
 from typing import cast
 from typing import Optional
 
+from logging import DEBUG
 from logging import Logger
 from logging import getLogger
-from logging import DEBUG
 
 from arcade import SpriteList
 from arcade import draw_sprite
 
 from codeallybasic.SingletonV3 import SingletonV3
 
-from pytrek.Constants import QUADRANT_COLUMNS
-from pytrek.Constants import QUADRANT_ROWS
-
 from pytrek.GameState import GameState
 from pytrek.SoundMachine import SoundMachine
 from pytrek.SoundMachine import SoundType
 
-from pytrek.engine.Computer import Computer
 from pytrek.engine.ArcadePoint import ArcadePoint
+from pytrek.engine.Computer import Computer
+from pytrek.engine.EnemyMovementMode import EnemyMovementMode
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.ShipCondition import ShipCondition
 
-from pytrek.gui.gamepieces.base.BaseGamePiece import BaseGamePiece
-
 from pytrek.gui.gamepieces.commander.Commander import Commander
-
+from pytrek.gui.gamepieces.Enterprise import Enterprise
+from pytrek.gui.gamepieces.GamePieceTypes import Enemies
 from pytrek.gui.gamepieces.klingon.Klingon import Klingon
 from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
@@ -41,10 +38,8 @@ from pytrek.mediators.EnterpriseTorpedoMediator import EnterpriseTorpedoMediator
 from pytrek.mediators.SuperCommanderMediator import SuperCommanderMediator
 from pytrek.mediators.SuperCommanderTorpedoMediator import SuperCommanderTorpedoMediator
 
-from pytrek.model.Sector import Sector
 from pytrek.model.Quadrant import Quadrant
 from pytrek.model.Coordinates import Coordinates
-from pytrek.model.SectorType import SectorType
 
 from pytrek.settings.GameSettings import GameSettings
 
@@ -88,7 +83,7 @@ class QuadrantMediator(metaclass=SingletonV3):
 
         self._ktm: KlingonTorpedoMediator        = KlingonTorpedoMediator()
         self._ctm: CommanderTorpedoMediator      = CommanderTorpedoMediator()
-        self._ptm: EnterpriseTorpedoMediator     = EnterpriseTorpedoMediator()
+        self._ptm: EnterpriseTorpedoMediator     = EnterpriseTorpedoMediator(volleyCompleteCallback=self.advanceTurnEnemyMovement)
         self._stm: SuperCommanderTorpedoMediator = SuperCommanderTorpedoMediator()
 
         self._km:  KlingonMediator               = KlingonMediator()
@@ -143,7 +138,10 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._ptm.fireEnterpriseTorpedoesAtKlingons(quadrant=quadrant)
 
     def firePhasers(self, quadrant: Quadrant):
+        hasEnemies: bool = quadrant.klingonCount > 0 or quadrant.commanderCount > 0 or quadrant.superCommanderCount > 0
         self._epm.firePhasers(quadrant=quadrant)
+        if hasEnemies is True:
+            self.advanceTurnEnemyMovement(quadrant=quadrant)
 
     def dock(self, quadrant: Quadrant):
         """
@@ -167,7 +165,7 @@ class QuadrantMediator(metaclass=SingletonV3):
             self._soundMachine.playSound(SoundType.UnableToComply)
             self._messageConsole.displayMessage(f'You are not adjacent to base')
 
-    def enterQuadrant(self, quadrant: Quadrant, enterprise, sectorCoordinates: Optional[Coordinates] = None):
+    def enterQuadrant(self, quadrant: Quadrant, enterprise: Enterprise, sectorCoordinates: Optional[Coordinates] = None):
         """
 
         Args:
@@ -177,6 +175,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         """
 
         self._clearActiveWeapons()
+        enterprise.inMotion = False
 
         if sectorCoordinates is None:
             currentSectorCoordinates: Coordinates = self._intelligence.generateSectorCoordinates()
@@ -198,6 +197,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         # Don't do this until we have set up the current quadrant
         self._makeEnemySpriteLists(quadrant=quadrant)
         self._doDebugActions(quadrant=quadrant)
+        self._resetEnemyTimers(quadrant=quadrant)
 
     def handleMousePress(self, quadrant: Quadrant, arcadePoint: ArcadePoint, button: int, keyModifiers: int):
         pass
@@ -226,7 +226,9 @@ class QuadrantMediator(metaclass=SingletonV3):
             if quadrant.klingonCount > 0:
                 self.logger.debug(f'{quadrant.klingonCount=}')
 
-        self._updateQuadrant(quadrant)
+        if self._gameSettings.enemyMovementMode == EnemyMovementMode.RealTime:
+            self._updateQuadrant(quadrant=quadrant)
+
         self.playerList.update()
 
         self._ktm.update(quadrant=quadrant)
@@ -236,6 +238,19 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._epm.update()
         if quadrant.klingonCount == 0 and quadrant.commanderCount == 0 and quadrant.superCommanderCount == 0:
             self._gameState.shipCondition = ShipCondition.Green
+
+    def advanceTurnEnemyMovement(self, quadrant: Quadrant):
+        """
+        Executes one tactical movement step for each eligible surviving enemy
+        when EnemyMovementMode.TurnBased is configured.
+        """
+        if self._gameSettings.enemyMovementMode == EnemyMovementMode.TurnBased:
+            for klingonEnemy in list(quadrant.klingons):
+                self._km.moveEnemy(quadrant=quadrant, enemy=cast(Klingon, klingonEnemy), immediate=True)
+            for commanderEnemy in list(quadrant.commanders):
+                self._cm.moveEnemy(quadrant=quadrant, enemy=cast(Commander, commanderEnemy), immediate=True)
+            for superCommanderEnemy in list(quadrant.superCommanders):
+                self._scm.moveEnemy(quadrant=quadrant, enemy=cast(SuperCommander, superCommanderEnemy), immediate=True)
 
     def _clearActiveWeapons(self):
         """
@@ -248,44 +263,31 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._ptm.clear()
         self._epm.clear()
 
-    def _updateQuadrant(self, quadrant):
-        for y in range(QUADRANT_ROWS):
-            for x in range(QUADRANT_COLUMNS):
-
-                sector: Sector = quadrant.getSector(Coordinates(x, y))
-                self.logger.debug(f'{sector}')
-
-                gamePiece:  BaseGamePiece = sector.sprite
-                sectorType: SectorType    = sector.type
-
-                if sectorType != SectorType.EMPTY:
-                    if sectorType == SectorType.KLINGON:
-                        self._km.update(quadrant=quadrant, klingon=cast(Klingon, gamePiece))
-                    elif sectorType == SectorType.COMMANDER:
-                        self._cm.update(quadrant=quadrant, commander=cast(Commander, gamePiece))
-                    elif sectorType == SectorType.SUPER_COMMANDER:
-                        self._scm.update(quadrant=quadrant, superCommander=cast(SuperCommander, gamePiece))
-                    elif self._doNotUpdateSector(sectorType=sectorType):
-                        pass
-                    else:
-                        assert False, 'Bad Game Piece'
-
-    def _doNotUpdateSector(self, sectorType: SectorType) -> bool:
+    def _resetEnemyTimers(self, quadrant: Quadrant):
         """
-        Some sector have sprites that do not move or are transient and handled by the mediators;
-        Args:
-            sectorType:
-
-        Returns:   True for the mediator handled sectors or for static sprites
+        Resets firing and movement timestamps for all enemies in the quadrant
+        to the current gameClock on arrival so enemies wait their configured
+        intervals instead of immediately firing or moving on frame 1.
         """
-        ans: bool = False
+        currentTime:      float = self._gameEngine.gameClock
+        roundedClockTime: int   = round(currentTime)
 
-        if sectorType == SectorType.PLANET or sectorType == SectorType.KLINGON_TORPEDO_MISS or \
-                sectorType == SectorType.ENTERPRISE_TORPEDO_MISS or sectorType == SectorType.STARBASE or \
-                sectorType == SectorType.ENTERPRISE:
-            ans = True
+        enemies: Enemies = Enemies([])
+        enemies.extend(quadrant.klingons)
+        enemies.extend(quadrant.commanders)
+        enemies.extend(quadrant.superCommanders)
 
-        return ans
+        for enemy in enemies:
+            enemy.lastTimeCheck     = roundedClockTime
+            enemy.timeSinceMovement = currentTime
+
+    def _updateQuadrant(self, quadrant: Quadrant):
+        for klingonEnemy in list(quadrant.klingons):
+            self._km.update(quadrant=quadrant, klingon=cast(Klingon, klingonEnemy))
+        for commanderEnemy in list(quadrant.commanders):
+            self._cm.update(quadrant=quadrant, commander=cast(Commander, commanderEnemy))
+        for superCommanderEnemy in list(quadrant.superCommanders):
+            self._scm.update(quadrant=quadrant, superCommander=cast(SuperCommander, superCommanderEnemy))
 
     def _makeEnemySpriteLists(self, quadrant: Quadrant):
         """

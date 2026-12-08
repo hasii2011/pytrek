@@ -105,7 +105,7 @@ class PyTrekV2(View):
 
         self._setupGame()
         self._setupUI()
-        self._enterpriseMediator.warpEffectSection = self.warpEffectSection
+        self._enterpriseMediator.setWarpEffectSection(self.warpEffectSection)
 
         self._commandHandler:     CommandHandler = CommandHandler(view=self)
         self._commandHandler.enterpriseMediator  = self._enterpriseMediator

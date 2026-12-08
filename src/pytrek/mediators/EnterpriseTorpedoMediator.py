@@ -1,6 +1,8 @@
 
 from typing import List
 from typing import cast
+from typing import Callable
+from typing import Optional
 
 from logging import Logger
 from logging import getLogger
@@ -36,6 +38,8 @@ from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
+TorpedoVolleyCompleteCallback = Callable[[Quadrant], None]
+
 
 class EnterpriseTorpedoMediator(MissesMediator):
     """
@@ -49,11 +53,13 @@ class EnterpriseTorpedoMediator(MissesMediator):
     - Assesses line-of-sight obstructions (e.g., planets, star-bases)
     - Applies hit calculations to damage or destroy targets and updates remaining enemy counts.
     """
-    def __init__(self):
+    def __init__(self, volleyCompleteCallback: Optional[TorpedoVolleyCompleteCallback] = None):
 
         self.logger:        Logger       = getLogger(__name__)
         self._soundMachine: SoundMachine = SoundMachine()
         super().__init__()
+
+        self._volleyCompleteCallback: Optional[TorpedoVolleyCompleteCallback] = volleyCompleteCallback
 
         self._torpedoes:  SpriteList = SpriteList()
         self._misses:     SpriteList = SpriteList()
@@ -80,11 +86,15 @@ class EnterpriseTorpedoMediator(MissesMediator):
         self._explosions.clear()
 
     def update(self, quadrant: Quadrant):
+        hadActiveTorpedoes: bool = len(self._torpedoes) > 0
         self._torpedoes.update()
         self._explosions.update()
         self._handleTorpedoHits(quadrant=quadrant)
         self._handleTorpedoMisses(quadrant=quadrant)
         self._handleMissRemoval(quadrant, cast(Misses, self._misses))   # noqa
+
+        if hadActiveTorpedoes is True and len(self._torpedoes) == 0:
+            self._notifyVolleyComplete(quadrant=quadrant)
 
     def fireEnterpriseTorpedoesAtKlingons(self, quadrant: Quadrant):
 
@@ -112,6 +122,7 @@ class EnterpriseTorpedoMediator(MissesMediator):
             #  Only fire as many torpedoes as we have available
             #  TODO:  Fire only 'N' torpedoes at randomly selected enemies
             #
+            misfiredOnLaunch: bool = False
             for enemy in enemies:
                 if self._gameState.torpedoCount <= 0:
                     self._soundMachine.playSound(SoundType.UnableToComply)
@@ -126,6 +137,7 @@ class EnterpriseTorpedoMediator(MissesMediator):
                     if self._intelligence.rand() <= self._gameSettings.photonTorpedoMisfireRate:
                         self._messageConsole.displayMessage(f'Torpedo pointed at {enemy} misfired')
                         self._soundMachine.playSound(SoundType.PhotonTorpedoMisfire)
+                        misfiredOnLaunch = True
                     else:
                         self._fireTorpedo(enterprise=enterprise, enemy=enemy)
                         self._soundMachine.playSound(SoundType.PhotonTorpedoFired)
@@ -138,6 +150,13 @@ class EnterpriseTorpedoMediator(MissesMediator):
                     self._messageConsole.displayMessage(message=msg)
                     self.logger.info(msg)
             enterprise.angle = 0
+
+            if misfiredOnLaunch is True and len(self._torpedoes) == 0:
+                self._notifyVolleyComplete(quadrant=quadrant)
+
+    def _notifyVolleyComplete(self, quadrant: Quadrant):
+        if self._volleyCompleteCallback is not None:
+            self._volleyCompleteCallback(quadrant)
 
     def _handleTorpedoHits(self, quadrant: Quadrant):
 

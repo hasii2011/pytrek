@@ -96,7 +96,8 @@ class QuadrantSection(BaseSection):
         Set by the section UI
         """
         self._enterpriseMediator = newValue
-        self._enterpriseMediator.warpTravelCallback = self._enterpriseHasWarped
+        self._enterpriseMediator.setWarpTravelCallback(self._enterpriseHasWarped)
+        self._enterpriseMediator.setImpulseCompleteCallback(self._quadrantMediator.advanceTurnEnemyMovement)
 
     enterpriseMediator = property(fget=None, fdel=None, fset=_setEnterpriseMediator)
 

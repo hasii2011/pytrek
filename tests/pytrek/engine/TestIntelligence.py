@@ -604,6 +604,56 @@ class TestIntelligence(ProjectTestBase):
 
         self.assertTrue(6.0 <= factors.warpFactor <= 8.0, msg='The answer is not close enough')
 
+    def testCanKlingonMoveInQuadrantNovice(self):
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Novice, commanderPresent=False),
+            'Klingon should not move on Novice without Commander'
+        )
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Novice, commanderPresent=True),
+            'Klingon should not move on Novice even with Commander'
+        )
+
+    def testCanKlingonMoveInQuadrantFair(self):
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Fair, commanderPresent=False),
+            'Klingon should not move on Fair without Commander'
+        )
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Fair, commanderPresent=True),
+            'Klingon should not move on Fair even with Commander'
+        )
+
+    def testCanKlingonMoveInQuadrantGood(self):
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Good, commanderPresent=False),
+            'Klingon should not move on Good without Commander'
+        )
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Good, commanderPresent=True),
+            'Klingon should not move on Good even with Commander'
+        )
+
+    def testCanKlingonMoveInQuadrantExpert(self):
+        self.assertFalse(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Expert, commanderPresent=False),
+            'Klingon should not move on Expert without a Commander in the quadrant'
+        )
+        self.assertTrue(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Expert, commanderPresent=True),
+            'Klingon should move on Expert when a Commander is in the quadrant'
+        )
+
+    def testCanKlingonMoveInQuadrantEmeritus(self):
+        self.assertTrue(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Emeritus, commanderPresent=False),
+            'Klingon should move on Emeritus without a Commander'
+        )
+        self.assertTrue(
+            self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Emeritus, commanderPresent=True),
+            'Klingon should move on Emeritus with a Commander'
+        )
+
     def _runKlingonCountTest(self, gameType: GameType, playerType: PlayerType) -> float:
 
         gameState:    GameState    = self._gameState
@@ -657,6 +707,7 @@ class TestIntelligence(ProjectTestBase):
 
     def _toInt(self, floatValue: float) -> int:
         return round(floatValue)
+
 
 
 def suite() -> TestSuite:

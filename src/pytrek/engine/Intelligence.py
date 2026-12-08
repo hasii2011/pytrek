@@ -321,6 +321,29 @@ class Intelligence(metaclass=SingletonV3):
 
         return randint(minMoveInterval, maxMoveInterval)
 
+    def canKlingonMoveInQuadrant(self, playerType: PlayerType, commanderPresent: bool) -> bool:
+        """
+        Determines whether an ordinary Klingon vessel is permitted to reposition
+        within the current quadrant under canonical SST2K tactical rules (ai.c):
+          * Novice, Fair, Good: Ordinary Klingons never move (only Commanders move).
+          * Expert:             Ordinary Klingons move only when a Commander is present.
+          * Emeritus:           All enemy vessels move.
+
+        Args:
+            playerType:       The player's skill level.
+            commanderPresent: True if a Commander or SuperCommander is in the quadrant.
+
+        Returns: True if an ordinary Klingon is eligible to move, else False.
+        """
+        canMove: bool = False
+
+        if playerType == PlayerType.Emeritus:
+            canMove = True
+        elif playerType == PlayerType.Expert and commanderPresent is True:
+            canMove = True
+
+        return canMove
+
     def generateInitialPlanetCount(self) -> int:
         # noinspection SpellCheckingInspection
         """

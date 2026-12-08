@@ -3,6 +3,7 @@ from codeallybasic.DynamicConfiguration import DynamicConfiguration
 from codeallybasic.DynamicConfiguration import Sections
 from codeallybasic.SingletonV3 import SingletonV3
 
+from pytrek.engine.EnemyMovementMode import EnemyMovementMode
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
 from pytrek.gui.Common import PyTrekColor
@@ -36,6 +37,7 @@ class GameSettings(DynamicConfiguration, metaclass=SingletonV3):
     playerType:                               PlayerType
     gameType:                                 GameType
     soundVolume:                              SoundVolume
+    enemyMovementMode:                        EnemyMovementMode
     gameLengthFactor:                         float
     sstBaseTimeFactor:                        float
     commanderKlingonRatio:                    float

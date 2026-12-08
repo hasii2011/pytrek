@@ -3,6 +3,7 @@ from unittest import TestSuite
 from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
+from pytrek.engine.EnemyMovementMode import EnemyMovementMode
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
 from pytrek.model.Coordinates import Coordinates
@@ -363,6 +364,28 @@ class TestGameSettings(ProjectTestBase):
         self.assertFalse(gameSettings.debugEvents, 'Should be off')
 
         gameSettings.debugEvents = saveDebugEvents
+
+    def testEnemyMovementModeDefaultAndSetter(self):
+
+        gameSettings: GameSettings      = GameSettings()
+        savedMode:    EnemyMovementMode = gameSettings.enemyMovementMode
+
+        try:
+            self.assertEqual(EnemyMovementMode.TurnBased, savedMode, 'Default enemyMovementMode must be TurnBased')
+            self.assertEqual(EnemyMovementMode.RealTime, EnemyMovementMode('RealTime'))
+            self.assertEqual(EnemyMovementMode.TurnBased, EnemyMovementMode('TurnBased'))
+            self.assertEqual(EnemyMovementMode.Classic, EnemyMovementMode('Classic'))
+
+            with self.assertRaises(ValueError):
+                EnemyMovementMode('InvalidMode')
+
+            gameSettings.enemyMovementMode = EnemyMovementMode.Classic
+            self.assertEqual(EnemyMovementMode.Classic, gameSettings.enemyMovementMode)
+
+            gameSettings.enemyMovementMode = EnemyMovementMode.RealTime
+            self.assertEqual(EnemyMovementMode.RealTime, gameSettings.enemyMovementMode)
+        finally:
+            gameSettings.enemyMovementMode = savedMode
 
 
 def suite() -> TestSuite:

@@ -1,5 +1,7 @@
 
 from typing import cast
+from typing import Callable
+from typing import Optional
 
 from logging import Logger
 from logging import getLogger
@@ -43,6 +45,8 @@ from pytrek.model.Quadrant import Quadrant
 from pytrek.model.Sector import Sector
 from pytrek.model.SectorType import SectorType
 
+ImpulseCompleteCallback = Callable[[Quadrant], None]
+
 
 class EnterpriseMediator(MissesMediator):
     """
@@ -63,8 +67,10 @@ class EnterpriseMediator(MissesMediator):
         * Plays navigation sound effects.
 
     Note:
-        This class is not a singleton and requires `warpTravelCallback` and `warpEffectSection`
-        to be injected externally at initialization.
+        This class is not a singleton and requires `warpTravelCallback`, `impulseCompleteCallback`,
+        and `warpEffectSection` to be injected externally at initialization via explicit `set...`
+        methods rather than write-only properties. Explicit setter methods express one-way wiring
+        clearly, avoid surprising AttributeError reads, and stay clean across IDEs and type checkers.
 
     """
 
@@ -73,8 +79,9 @@ class EnterpriseMediator(MissesMediator):
         """
         super().__init__()
 
-        self._warpTravelCallback: WarpTravelCallbackV2 = cast(WarpTravelCallbackV2, None)   # noqa
-        self._warpEffectSection:  WarpEffectSection    = cast(WarpEffectSection,    None)   # noqa
+        self._warpTravelCallback:      WarpTravelCallbackV2              = cast(WarpTravelCallbackV2, None)   # noqa
+        self._impulseCompleteCallback: Optional[ImpulseCompleteCallback] = None
+        self._warpEffectSection:       WarpEffectSection                 = cast(WarpEffectSection,    None)   # noqa
 
         self.logger:                  Logger       = getLogger(__name__)
         self._soundMachine:           SoundMachine = SoundMachine()
@@ -86,16 +93,14 @@ class EnterpriseMediator(MissesMediator):
         Use to store the warp coordinates use after the warp effect is complete
         """
 
-    def _setWarpEffectSection(self, newValue: WarpEffectSection):
+    def setWarpEffectSection(self, newValue: WarpEffectSection):
         self._warpEffectSection = newValue
 
-    def _setWarpTravelCallback(self, newValue: WarpTravelCallbackV2):
+    def setWarpTravelCallback(self, newValue: WarpTravelCallbackV2):
         self._warpTravelCallback = newValue
 
-    # noinspection PyTypeChecker
-    warpEffectSection = property(fget=None,  fset=_setWarpEffectSection,  doc='Set by the section UI')
-    # noinspection PyTypeChecker
-    warpTravelCallback = property(fget=None, fset=_setWarpTravelCallback, doc='Set by the section UI')
+    def setImpulseCompleteCallback(self, newValue: ImpulseCompleteCallback):
+        self._impulseCompleteCallback = newValue
 
     def update(self, quadrant: Quadrant):
 
@@ -109,6 +114,8 @@ class EnterpriseMediator(MissesMediator):
             self.logger.debug(f'Enterprise arcade position: ({arcadeX},{arcadeY})')
             enterprise.destinationPoint = ArcadePoint(x=arcadeX, y=arcadeY)
             enterprise.update()
+            if enterprise.inMotion is False and self._impulseCompleteCallback is not None:
+                self._impulseCompleteCallback(quadrant)
         else:
             enterprise.center_x = arcadeX
             enterprise.center_y = arcadeY
@@ -163,7 +170,7 @@ class EnterpriseMediator(MissesMediator):
         self._warpEffectSection.enabled = True
 
         schedule(function_pointer=self._checkEffectComplete, interval=1.0)
-        schedule(function_pointer=self._checkEffectComplete, interval=1.0)
+        # schedule(function_pointer=self._checkEffectComplete, interval=1.0)
 
     def doImpulseMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, targetCoordinates: Coordinates):
         """
@@ -297,15 +304,14 @@ class EnterpriseMediator(MissesMediator):
 
         return directionData
 
-    # noinspection PyUnusedLocal
-    def _checkEffectComplete(self, deltaTime: float):
+    def _checkEffectComplete(self, _deltaTime: float):
         """
         This method is scheduled to periodically query to see if the warp effect is done;
         If so the disables the warp effect section and calls the warp travel callback which
         does the actual work of warping the enterprise
 
         Args:
-            deltaTime:
+            _deltaTime
         """
         effectComplete: bool = self._warpEffectSection.isEffectComplete()
         if effectComplete:
