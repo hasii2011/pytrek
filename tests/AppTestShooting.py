@@ -1,3 +1,4 @@
+
 """
 Used to test enemies shooting at the Enterprise
 """
@@ -7,6 +8,18 @@ from typing import cast
 
 from logging import Logger
 from logging import getLogger
+
+"""
+Force pyglet's native NSApp.run() loop (CocoaAlternateEventLoop) before importing
+arcade so Cmd-Tab / Alt-Tab restores window focus on Apple Silicon Macs. Pyglet 2.1.19
+only auto-enables this for M1 chips ("M1" in get_chip_model()), leaving M2+ Macs on
+the legacy manual polling loop.
+
+TODO: Remove once upstream pyglet enables osx_alt_loop for all Apple Silicon Macs.
+"""
+from pyglet import options as pygletOptions
+
+pygletOptions.osx_alt_loop = True
 
 from arcade import MOUSE_BUTTON_LEFT
 from arcade import SectionManager
@@ -22,7 +35,6 @@ from arcade import draw_text
 from arcade import get_sprites_at_point
 from arcade import load_texture
 from arcade import set_background_color
-from arcade import start_render
 
 from arcade import run as arcadeRun
 from arcade import key as arcadeKey
@@ -93,7 +105,12 @@ PALETTE_GAME_PIECE_Y: int = 150
 HELP_TEXT_X:          int = 16
 HELP_TEXT_Y:          int = PALETTE_GAME_PIECE_Y - 48
 
-SCREEN_TITLE:  str = "Test Shooting"
+SCREEN_TITLE:  str = 'Test Shooting'
+
+MADE_UP_PRETTY_MAIN_NAME:   str     = 'Test Shooter'
+PALETTE_KLINGON_ID:         EnemyId = EnemyId('paletteKlingon')
+PALETTE_COMMANDER_ID:       EnemyId = EnemyId('paletteCommander')
+PALETTE_SUPER_COMMANDER_ID: EnemyId = EnemyId('paletteSuperCommander')
 
 
 class AppTestShooting(View):
@@ -101,46 +118,40 @@ class AppTestShooting(View):
     Main application class.
     """
 
-    MADE_UP_PRETTY_MAIN_NAME: str = "Test Shooter"
-
-    PALETTE_KLINGON_ID:         EnemyId = EnemyId('paletteKlingon')
-    PALETTE_COMMANDER_ID:       EnemyId = EnemyId('paletteCommander')
-    PALETTE_SUPER_COMMANDER_ID: EnemyId = EnemyId('paletteSuperCommander')
-
     def __init__(self):
 
         super().__init__()
 
-        self.logger: Logger = getLogger(AppTestShooting.MADE_UP_PRETTY_MAIN_NAME)
+        self.logger: Logger = getLogger(MADE_UP_PRETTY_MAIN_NAME)
 
         self.section_manager: SectionManager = SectionManager(self)
         set_background_color(color.WHITE)
 
-        self.background:  Texture    = cast(Texture, None)
-        self._enterprise: Enterprise = cast(Enterprise, None)
+        self.background:  Texture
+        self._enterprise: Enterprise
 
-        self._galaxy:       Galaxy       = cast(Galaxy, None)
-        self._quadrant:     Quadrant     = cast(Quadrant, None)
+        self._galaxy:       Galaxy
+        self._quadrant:     Quadrant
 
-        self._quadrantMediator:     QuadrantMediator       = cast(QuadrantMediator, None)
-        self._statusConsole:        StatusConsoleSection   = cast(StatusConsoleSection, None)
-        self._messageConsoleSection: MessageConsoleSection = cast(MessageConsoleSection, None)
-        self._messageConsoleProxy:  MessageConsoleProxy    = cast(MessageConsoleProxy, None)
-        self._quadrantSection:      QuadrantSection        = cast(QuadrantSection, None)
+        self._quadrantMediator:      QuadrantMediator
+        self._statusConsole:         StatusConsoleSection
+        self._messageConsoleSection: MessageConsoleSection
+        self._messageConsoleProxy:   MessageConsoleProxy
+        self._quadrantSection:       QuadrantSection
 
-        self._gameState:    GameState    = cast(GameState, None)
-        self._gameSettings: GameSettings = cast(GameSettings, None)
-        self._gameEngine:   GameEngine   = cast(GameEngine, None)
+        self._gameState:    GameState
+        self._gameSettings: GameSettings
+        self._gameEngine:   GameEngine
 
-        self._intelligence: Intelligence = cast(Intelligence, None)
-        self._computer:     Computer     = cast(Computer, None)
+        self._intelligence: Intelligence
+        self._computer:     Computer
 
         self._sprites:       SpriteList = SpriteList()
         self._staticSprites: SpriteList = SpriteList()
 
-        self._selectedGamePiece: GamePiece = cast(GamePiece, None)
+        self._selectedGamePiece: GamePiece | None = None
 
-        self._enterpriseMediator: EnterpriseMediator = cast(EnterpriseMediator, None)
+        self._enterpriseMediator: EnterpriseMediator
 
     def setup(self):
         """
@@ -208,14 +219,14 @@ class AppTestShooting(View):
         """
         Render the screen.
         """
-        start_render()
+        self.clear()
         drawQuadrantGrid(background=self.background)
 
         self._quadrantMediator.draw(quadrant=self._quadrant)
         self._staticSprites.draw()
         self._drawInstructions()
 
-    def on_update(self, delta_time):
+    def on_update(self, delta_time: float):
         """
         All the logic to move, and the game logic goes here.
         Normally, you'll call update() on the sprite lists that
@@ -259,43 +270,66 @@ class AppTestShooting(View):
                 clickedEnemies = get_sprites_at_point(point=(x, y), sprite_list=self._quadrantMediator.superCommanderList)
 
             for enemy in clickedEnemies:
-                self.logger.info(f'Delete {enemy}')
+                self.logger.info(f'Delete {hex(id(enemy))}')
                 enemy.remove_from_sprite_lists()
         elif button == MOUSE_BUTTON_LEFT:
 
             if self._selectedGamePiece is None:
-                clickedPaletteSprites: List[Sprite] = get_sprites_at_point(point=(x, y), sprite_list=self._staticSprites)
-
-                for paletteSprite in clickedPaletteSprites:
-                    paletteSprite.color = color.BLACK
-                    self._selectedGamePiece = cast(GamePiece, paletteSprite)
+                self._selectPaletteSprite(x=x, y=y)
             else:
                 # A palette sprite is selected
                 self._placeSpriteOnBoard(x=x, y=y)
 
                 self.logger.info(f'Clear selected Sprite')
                 self._selectedGamePiece.color = color.WHITE
-                self._selectedGamePiece       = cast(GamePiece, None)
+                self._selectedGamePiece       = None
 
         arcadePoint: ArcadePoint = ArcadePoint(x=x, y=y)
         self._quadrantMediator.handleMousePress(quadrant=self._quadrant, arcadePoint=arcadePoint, button=button, keyModifiers=keyModifiers)
+
+    def _selectPaletteSprite(self, x: float, y: float):
+        """
+        Selects at most one palette sprite containing (x, y) using axis-aligned
+        bounding-box bounds rather than arcade.get_sprites_at_point().
+
+        Workaround for an upstream Arcade 3.3.3 bug in is_point_in_polygon(),
+        whose horizontal ray-casting falsely matches sprites to the left of the
+        click point along shared vertex y-coordinates (causing multiple palette
+        icons to darken at once).
+
+        Args:
+            x: Click x coordinate
+            y: Click y coordinate
+        """
+        for paletteSprite in self._staticSprites:
+            if paletteSprite.left <= x <= paletteSprite.right and paletteSprite.bottom <= y <= paletteSprite.top:
+                paletteSprite.color = color.BLACK
+                self._selectedGamePiece = cast(GamePiece, paletteSprite)
+                break
+
+        # TODO: Re-enable get_sprites_at_point() once upstream Arcade fixes the is_point_in_polygon() ray-casting bug
+        # clickedPaletteSprites: List[Sprite] = get_sprites_at_point(point=(x, y), sprite_list=self._staticSprites)
+        #
+        # for paletteSprite in clickedPaletteSprites:
+        #     paletteSprite.color = color.BLACK
+        #     self._selectedGamePiece = cast(GamePiece, paletteSprite)
 
     def _placeSpriteOnBoard(self, x: float, y: float):
 
         enemy: BaseEnemy = cast(BaseEnemy, self._selectedGamePiece)
 
-        if enemy.id == AppTestShooting.PALETTE_KLINGON_ID:
+        if enemy.id == PALETTE_KLINGON_ID:
             klingon: Klingon = self._quadrant.addKlingon()
             added: bool = self._addEnemyToTestGrid(enemy=klingon, x=x, y=y)
             if added is True:
                 self._quadrantMediator.klingonList.append(klingon)
-        elif enemy.id == AppTestShooting.PALETTE_COMMANDER_ID:
+        elif enemy.id == PALETTE_COMMANDER_ID:
             commander: Commander = self._quadrant.addCommander()
             added = self._addEnemyToTestGrid(enemy=commander, x=x, y=y)
             if added is True:
                 self._quadrantMediator.commanderList.append(commander)
 
-        elif enemy.id == AppTestShooting.PALETTE_SUPER_COMMANDER_ID:
+        elif enemy.id == PALETTE_SUPER_COMMANDER_ID:
             superCommander: SuperCommander = self._quadrant.addSuperCommander()
             added = self._addEnemyToTestGrid(enemy=superCommander, x=x, y=y)
             if added is True:
@@ -332,18 +366,8 @@ class AppTestShooting(View):
 
         epm.firePhasers(quadrant=self._quadrant)
 
-    # noinspection PyUnusedLocal
-    def _noOp(self, quadrantCoordinates: Coordinates, sectorCoordinates: Coordinates):
+    def _noOp(self, _quadrantCoordinates: Coordinates, _sectorCoordinates: Coordinates):
         self.logger.warning(f'******** How did we warp? *************')
-
-    def __fireEnemyTorpedo(self, torpedoMediator: BaseTorpedoMediator, enemySprites: SpriteList, rotationAngle: int = 0):
-
-        for sprite in enemySprites:
-            enemy: Enemy = sprite
-            # noinspection PyProtectedMember
-            torpedoMediator._pointAtEnterprise(enemy=enemy, enterprise=self._enterprise, rotationAngle=rotationAngle)
-            # noinspection PyProtectedMember
-            torpedoMediator._fireTorpedo(enemy=enemy, enterprise=self._enterprise)
 
     def _makeEnemySpriteLists(self):
         """
@@ -360,17 +384,17 @@ class AppTestShooting(View):
         """
         bogusCoordinates: Coordinates = Coordinates(-1, -1)
         paletteKlingon: Klingon = Klingon(coordinates=bogusCoordinates)
-        paletteKlingon.id = AppTestShooting.PALETTE_KLINGON_ID
+        paletteKlingon.id = PALETTE_KLINGON_ID
         paletteKlingon.center_x = 32
         paletteKlingon.center_y = PALETTE_GAME_PIECE_Y
 
         paletteCommander: Commander = Commander(coordinates=bogusCoordinates, moveInterval=-1)
-        paletteCommander.id = AppTestShooting.PALETTE_COMMANDER_ID
+        paletteCommander.id = PALETTE_COMMANDER_ID
         paletteCommander.center_x = paletteKlingon.center_x + 64
         paletteCommander.center_y = PALETTE_GAME_PIECE_Y
 
         paletteSuperCommander: SuperCommander = SuperCommander(coordinates=bogusCoordinates, moveInterval=-1)
-        paletteSuperCommander.id = AppTestShooting.PALETTE_SUPER_COMMANDER_ID
+        paletteSuperCommander.id = PALETTE_SUPER_COMMANDER_ID
         paletteSuperCommander.center_x = paletteCommander.center_x + 64
         paletteSuperCommander.center_y = PALETTE_GAME_PIECE_Y
 
@@ -399,6 +423,15 @@ class AppTestShooting(View):
             added = False
 
         return added
+
+    def __fireEnemyTorpedo(self, torpedoMediator: BaseTorpedoMediator, enemySprites: SpriteList, rotationAngle: int = 0):
+
+        for sprite in enemySprites:
+            enemy: Enemy = sprite
+            # noinspection PyProtectedMember
+            torpedoMediator._pointAtEnterprise(enemy=enemy, enterprise=self._enterprise, rotationAngle=rotationAngle)
+            # noinspection PyProtectedMember
+            torpedoMediator._fireTorpedo(enemy=enemy, enterprise=self._enterprise)
 
     def __makeCommanderSpriteList(self):
         if self._quadrant.commanderCount > 0:
@@ -466,7 +499,7 @@ def main():
     shootingView: AppTestShooting = AppTestShooting()
 
     arcadeWindow.background_color = GRAY
-    arcadeWindow.set_exclusive_keyboard(exclusive=True)
+    arcadeWindow.set_exclusive_keyboard(exclusive=False)
     arcadeWindow.show_view(shootingView)
 
     shootingView.setup()
@@ -474,5 +507,5 @@ def main():
     arcadeRun()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
