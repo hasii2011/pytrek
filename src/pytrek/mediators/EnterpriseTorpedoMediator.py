@@ -214,6 +214,7 @@ class EnterpriseTorpedoMediator(MissesMediator):
 
         torpedo.center_x = enterprisePoint.x
         torpedo.center_y = enterprisePoint.y
+        torpedo.angle    = torpedo.computeSpriteAngle(currentPoint=enterprisePoint, destinationPoint=klingonPoint)
         torpedo.inMotion = True
         torpedo.firedAt  = enemy.id
         torpedo.destinationPoint = klingonPoint

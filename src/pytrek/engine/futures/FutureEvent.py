@@ -1,5 +1,4 @@
 
-from typing import cast
 from typing import Callable
 
 from dataclasses import dataclass
@@ -21,11 +20,11 @@ class FutureEvent:
     For example, if all commanders are dead, then commanders cannot attack
     or destroy a base
     """
-    type:                FutureEventType = cast(FutureEventType, None)
-    quadrantCoordinates: Coordinates     = cast(Coordinates, None)
-    starDate:            float    = 0.0
-    callback:            EventCallback   = cast(EventCallback, None)
-    schedulable:         bool            = True
+    type:                FutureEventType      = FutureEventType.NOT_SET
+    quadrantCoordinates: Coordinates | None   = None
+    starDate:            float                = 0.0
+    callback:            EventCallback | None = None
+    schedulable:         bool                 = True
 
     def __repr__(self):
 

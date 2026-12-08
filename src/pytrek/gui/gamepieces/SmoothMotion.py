@@ -85,7 +85,8 @@ class SmoothMotion:
         destinationX: float = destinationPoint.x
         destinationY: float = destinationPoint.y
 
-        gamePiece.angle = degrees(actualAngleRadians) + self.imageRotation     # Convert back to degrees
+        # Arcade 3.x Sprite.angle rotates clockwise while math angles (atan2) are counter-clockwise
+        gamePiece.angle = (-degrees(actualAngleRadians) + self.imageRotation) % 360.0
 
         self._smoothMotionCounter += 1
         if self._smoothMotionCounter > SmoothMotion.SMOOTH_MOTION_MAX_UPDATE:
@@ -136,7 +137,7 @@ class SmoothMotion:
         yDiff: float = destinationY - startY
 
         targetAngleRadians:   float = self.computeTargetAngle(xDiff, yDiff)
-        actualAngleRadians:   float = radians(spriteRotationAngle - self.imageRotation)  # What angle are we at now in radians?
+        actualAngleRadians:   float = self._keepInRange(radians(-(spriteRotationAngle - self.imageRotation)))
         rotationSpeedRadians: float = radians(rotationalSpeed)                           # How fast can we rotate?
         angleDiffRadians:     float = targetAngleRadians - actualAngleRadians        # What is the difference between what we want, and here we are?
 
@@ -156,6 +157,24 @@ class SmoothMotion:
         radianInfo: RadianInfo = RadianInfo(actualAngleRadians=actualAngleRadians, angleDiffRadians=angleDiffRadians)
 
         return radianInfo
+
+    def computeSpriteAngle(self, currentPoint: ArcadePoint, destinationPoint: ArcadePoint) -> float:
+        """
+        Computes the Arcade 3.x clockwise sprite angle (in degrees) pointing
+        from currentPoint toward destinationPoint, accounting for imageRotation.
+
+        Args:
+            currentPoint:     Starting screen position
+            destinationPoint: Target screen position
+
+        Returns: Clockwise sprite angle in degrees in [0.0, 360.0)
+        """
+        xDiff: float = destinationPoint.x - currentPoint.x
+        yDiff: float = destinationPoint.y - currentPoint.y
+        targetAngleRadians: float = self.computeTargetAngle(xDiff=xDiff, yDiff=yDiff)
+        spriteAngle: float = (-degrees(targetAngleRadians) + self.imageRotation) % 360.0
+
+        return spriteAngle
 
     def computeTargetAngle(self, xDiff: float, yDiff: float) -> float:
         """
@@ -244,15 +263,13 @@ class SmoothMotion:
 
         return clockwise
 
-    def _keepInRange(self, actualAngleRadians):
+    def _keepInRange(self, actualAngleRadians: float) -> float:
 
-        # Keep in a range of 0 to 2pi
-        if actualAngleRadians > 2 * pi:
-            actualAngleRadians -= 2 * pi
-        elif actualAngleRadians < 0:
-            actualAngleRadians += 2 * pi
+        # Keep in a range of [0, 2pi)
+        twoPi: float = 2 * pi
+        normalizedRadians: float = actualAngleRadians % twoPi
 
-        return actualAngleRadians
+        return normalizedRadians
 
     def _smoothMotionDebugOutput(self, msg: str):
 

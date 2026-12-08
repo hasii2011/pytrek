@@ -1,6 +1,4 @@
 
-from typing import cast
-
 from unittest import TestSuite
 from unittest import main as unitTestMain
 
@@ -27,16 +25,16 @@ from tests.ProjectTestBase import ProjectTestBase
 class TestEventEngine(ProjectTestBase):
     """
     """
-    clsGameSettings:      GameSettings      = cast(GameSettings, None)
-    clsGameState:         GameState         = cast(GameState, None)
-    clsGameEngine:        GameEngine        = cast(GameEngine, None)
-    clsEventEngine:       EventEngine       = cast(EventEngine, None)
-    clsDevices:           DeviceManager           = cast(DeviceManager, None)
-    clsIntelligence:      Intelligence      = cast(Intelligence, None)
-    clsGalaxy:            Galaxy            = cast(Galaxy, None)
+    clsGameSettings:      GameSettings
+    clsGameState:         GameState
+    clsGameEngine:        GameEngine
+    clsEventEngine:       EventEngine
+    clsDevices:           DeviceManager
+    clsIntelligence:      Intelligence
+    clsGalaxy:            Galaxy
 
-    clsMessageConsoleProxy:   MessageConsoleProxy   = cast(MessageConsoleProxy, None)
-    clsMessageConsoleSection: MessageConsoleSection = cast(MessageConsoleSection, None)
+    clsMessageConsoleProxy:   MessageConsoleProxy
+    clsMessageConsoleSection: MessageConsoleSection
 
     @classmethod
     def setUpClass(cls):
@@ -125,7 +123,7 @@ class TestEventEngine(ProjectTestBase):
 
         self._gameState.remainingGameTime = savedRemainingTime
 
-        self.assertGreater(superNovaEvent.starDate, self._gameState.starDate, 'Supernova must schedule in the future using initialGameTime')
+        self.assertTrue(superNovaEvent.starDate > self._gameState.starDate, 'Supernova must schedule in the future using initialGameTime')
 
     @classmethod
     def _setupGame(cls):

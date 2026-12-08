@@ -1,5 +1,4 @@
 
-from typing import cast
 from typing import Dict
 from typing import NewType
 
@@ -15,15 +14,12 @@ from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.devices.DeviceManager import DeviceManager
 
 from pytrek.engine.futures.EventCreator import EventCreator
-from pytrek.engine.futures.FutureEvent import EventCallback
 from pytrek.engine.futures.FutureEvent import FutureEvent
 from pytrek.engine.futures.FutureEventType import FutureEventType
 
 from pytrek.GameState import GameState
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
-
-from pytrek.model.Coordinates import Coordinates
 
 from pytrek.settings.GameSettings import GameSettings
 
@@ -57,9 +53,7 @@ class EventEngine(metaclass=SingletonV3):
         self._gameState:    GameState     = GameState()
         self._gameSettings: GameSettings  = GameSettings()
         self._devices:      DeviceManager = DeviceManager()
-
-        self._eventMap:     EventMap = cast(EventMap, None)
-        self._setupEventMap()
+        self._eventMap:     EventMap      = self._setupEventMap()
 
         self._messageConsole: MessageConsoleProxy = args[0]
         self._eventCreator:   EventCreator        = EventCreator(self._messageConsole)
@@ -92,9 +86,9 @@ class EventEngine(metaclass=SingletonV3):
         if futureEvent.schedulable is True:
 
             futureEvent.type                = eventType
-            futureEvent.quadrantCoordinates = cast(Coordinates, None)
+            futureEvent.quadrantCoordinates = None
             futureEvent.starDate            = 0
-            futureEvent.callback            = cast(EventCallback, None)
+            futureEvent.callback            = None
 
             self._eventMap[eventType] = futureEvent
 
@@ -180,7 +174,7 @@ class EventEngine(metaclass=SingletonV3):
                 case _:
                     self.logger.warning(f'Unhandled event: {eventType}')
 
-    def _setupEventMap(self):
+    def _setupEventMap(self) -> EventMap:
 
         eventMap: EventMap = EventMap({})
 
@@ -188,7 +182,7 @@ class EventEngine(metaclass=SingletonV3):
             if fsEventType != FutureEventType.SPY:
                 eventMap[fsEventType] = FutureEvent(fsEventType)
 
-        self._eventMap = eventMap
+        return eventMap
 
     def _isSchedulable(self, eventType: FutureEventType) -> bool:
 
@@ -197,7 +191,7 @@ class EventEngine(metaclass=SingletonV3):
 
     def _debugTurnOffEvent(self, futureEvent: FutureEvent) -> FutureEvent:
         """
-        Set the appropriate flag to False to avoid scheduling certain events.  In normal mode (True)
+        Set the appropriate flag to False in order to avoid scheduling certain events.  In normal mode (True)
         we schedule events
 
         Args:
@@ -208,17 +202,17 @@ class EventEngine(metaclass=SingletonV3):
         """
         if futureEvent.type == FutureEventType.SUPER_NOVA and self._gameSettings.scheduleSuperNova is False:
             futureEvent.starDate = 0.0
-            futureEvent.quadrantCoordinates = cast(Coordinates, None)
+            futureEvent.quadrantCoordinates = None
             futureEvent.schedulable = False
 
         if futureEvent.type == FutureEventType.COMMANDER_ATTACKS_BASE and self._gameSettings.scheduleCommanderAttacksBase is False:
             futureEvent.starDate = 0.0
-            futureEvent.quadrantCoordinates = cast(Coordinates, None)
+            futureEvent.quadrantCoordinates = None
             futureEvent.schedulable = False
 
         if futureEvent.type == FutureEventType.TRACTOR_BEAM and self._gameSettings.scheduleTractorBeam is False:
             futureEvent.starDate = 0.0
-            futureEvent.quadrantCoordinates = cast(Coordinates, None)
+            futureEvent.quadrantCoordinates = None
             futureEvent.schedulable = False
 
         return futureEvent

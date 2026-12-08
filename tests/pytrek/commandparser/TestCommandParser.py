@@ -69,7 +69,7 @@ class TestCommandParser(UnitTestBase):
         parseCommand: ParsedCommand = self._processCommand('phasers 250')
 
         self.assertEqual(CommandType.Phasers, parseCommand.commandType, 'Invalid command')
-        self.assertEqual(250, parseCommand.phaserAmountToFire, 'Invalid phaser power')
+        self.assertEqual(250, parseCommand.phaserAmountToFire, 'Invalid Phaser power')
 
     def testPhotonsCommand(self):
 
@@ -109,7 +109,7 @@ class TestCommandParser(UnitTestBase):
         parsedCommand:    ParsedCommand  = self._processCommand('m m .1')
         expectedMoveData: ManualMoveData = ManualMoveData(deltaX=0.1, deltaY=0.0, moveType=ManualMoveType.SectorMove)
 
-        self.assertEqual(expectedMoveData, parsedCommand.manualMoveData, 'Should be a simple sector`move` command')
+        self.assertEqual(expectedMoveData, parsedCommand.manualMoveData, 'Should be a simple sector `move` command')
 
     def testSimplestNegativeManualSectorMove(self):
 

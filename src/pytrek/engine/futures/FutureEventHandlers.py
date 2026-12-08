@@ -54,6 +54,7 @@ class FutureEventHandlers:
         Args:
             The event that caused this invocation:
         """
+        assert futureEvent.quadrantCoordinates is not None, 'Supernova event must have quadrant coordinates'
         quadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=futureEvent.quadrantCoordinates)
 
         if quadrant.hasSuperNova is True:
@@ -138,6 +139,7 @@ class FutureEventHandlers:
     def commanderDestroysBaseEventHandler(self, futureEvent: FutureEvent):
         from pytrek.engine.futures.EventEngine import EventEngine
 
+        assert futureEvent.quadrantCoordinates is not None, 'Commander destroys base event must have quadrant coordinates'
         eventEngine: EventEngine = EventEngine()
         quadrant:    Quadrant    = self._galaxy.getQuadrant(futureEvent.quadrantCoordinates)
 

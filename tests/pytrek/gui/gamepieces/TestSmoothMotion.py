@@ -9,6 +9,7 @@ from pytrek.engine.ArcadePoint import ArcadePoint
 
 from tests.ProjectTestBase import ProjectTestBase
 
+from pytrek.gui.gamepieces.SmoothMotion import RadianInfo
 from pytrek.gui.gamepieces.SmoothMotion import SmoothMotion
 
 
@@ -55,6 +56,60 @@ class TestSmoothMotion(ProjectTestBase):
 
         spriteRotationAngle = radians(180)
         self._checkRotateClockWise(spriteRotationAngle=spriteRotationAngle, xDiff=-500, yDiff=-500, expectedAnswer=True)
+
+    def testComputeSpriteAngleRight(self):
+        self._assertSpriteAngle(targetX=200.0, targetY=100.0, expectedDegrees=0.0)
+
+    def testComputeSpriteAngleDownRight(self):
+        self._assertSpriteAngle(targetX=200.0, targetY=0.0, expectedDegrees=45.0)
+
+    def testComputeSpriteAngleDown(self):
+        self._assertSpriteAngle(targetX=100.0, targetY=0.0, expectedDegrees=90.0)
+
+    def testComputeSpriteAngleDownLeft(self):
+        self._assertSpriteAngle(targetX=0.0, targetY=0.0, expectedDegrees=135.0)
+
+    def testComputeSpriteAngleLeft(self):
+        self._assertSpriteAngle(targetX=0.0, targetY=100.0, expectedDegrees=180.0)
+
+    def testComputeSpriteAngleUpLeft(self):
+        self._assertSpriteAngle(targetX=0.0, targetY=200.0, expectedDegrees=225.0)
+
+    def testComputeSpriteAngleUp(self):
+        self._assertSpriteAngle(targetX=100.0, targetY=200.0, expectedDegrees=270.0)
+
+    def testComputeSpriteAngleUpRight(self):
+        self._assertSpriteAngle(targetX=200.0, targetY=200.0, expectedDegrees=315.0)
+
+    def testComputeArcadeMotionRoundTripDownAndRight(self):
+        """
+        Verify a sprite pre-oriented at +45 deg CW (down-and-right) has zero
+        angleDiffRadians when computeArcadeMotion reads spriteRotationAngle back.
+        """
+        rightFacingMotion: SmoothMotion = SmoothMotion(imageRotation=0)
+        origin:      ArcadePoint = ArcadePoint(x=100.0, y=100.0)
+        destination: ArcadePoint = ArcadePoint(x=200.0, y=0.0)
+
+        initialAngle: float = rightFacingMotion.computeSpriteAngle(origin, destination)
+        radianInfo: RadianInfo = rightFacingMotion.computeArcadeMotion(
+            currentPoint=origin,
+            destinationPoint=destination,
+            spriteRotationAngle=initialAngle,
+            rotationalSpeed=TestSmoothMotion.TEST_ROTATIONAL_SPEED
+        )
+
+        # Use delta= instead of places= to satisfy PyCharm's type checker (float widens to float | int)
+        self.assertAlmostEqual(0.0, radianInfo.angleDiffRadians, delta=0.000001)
+
+    def _assertSpriteAngle(self, targetX: float, targetY: float, expectedDegrees: float):
+
+        rightFacingMotion: SmoothMotion = SmoothMotion(imageRotation=0)
+        origin:      ArcadePoint = ArcadePoint(x=100.0, y=100.0)
+        destination: ArcadePoint = ArcadePoint(x=targetX, y=targetY)
+        actualAngle: float       = rightFacingMotion.computeSpriteAngle(currentPoint=origin, destinationPoint=destination)
+
+        # Use delta= instead of places= to satisfy PyCharm's type checker (float widens to float | int)
+        self.assertAlmostEqual(expectedDegrees, actualAngle, delta=0.0001)
 
     def _checkAngle(self, xDiff: float, yDiff: float, expectedAngle: float, failMessage: str):
 
