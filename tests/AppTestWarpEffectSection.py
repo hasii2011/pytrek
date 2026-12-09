@@ -65,7 +65,7 @@ class TestView(View):
     def on_hide_view(self):
         self.sectionManager.disable()
 
-    def checkEffectComplete(self, delta_time: float):
+    def checkEffectComplete(self, _delta_time: float):
         """
         Periodically check if the warp effect is finished
         """

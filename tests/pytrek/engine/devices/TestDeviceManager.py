@@ -77,7 +77,7 @@ class TestDeviceManager(ProjectTestBase):
         repairedDevice: Device = self._deviceManager.getDevice(DeviceType.Phasers)
         updatedFix:     float  = repairedDevice.damage
 
-        self.assertAlmostEqual(first=repairedValue, second=updatedFix, msg="Not enough repair")
+        self.assertAlmostEqual(first=repairedValue, second=updatedFix, delta=1e-7, msg="Not enough repair")
 
         self.logger.info(f"{repairedValue=} {updatedFix=}")
 

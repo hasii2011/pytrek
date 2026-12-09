@@ -1,6 +1,4 @@
 
-from typing import cast
-
 from unittest import TestSuite
 from unittest import main as unitTestMain
 
@@ -29,71 +27,62 @@ from tests.ProjectTestBase import ProjectTestBase
 from pytrek.engine.futures.FutureEventHandlers import FutureEventHandlers
 
 
+MAX_LOOPS: int = 128
+
+
 class TestFutureEventHandlers(ProjectTestBase):
     """
     """
-    MAX_LOOPS = 128
-
-    clsGameSettings: GameSettings = cast(GameSettings, None)
-    clsGameState:    GameState    = cast(GameState, None)
-    clsGameEngine:   GameEngine   = cast(GameEngine, None)
-    clsIntelligence: Intelligence = cast(Intelligence, None)
-    clsComputer:     Computer     = cast(Computer, None)
-    clsGalaxy:       Galaxy       = cast(Galaxy, None)
-
-    clsEventEngine:      EventEngine      = cast(EventEngine, None)
-    clsQuadrantMediator: QuadrantMediator = cast(QuadrantMediator, None)
-    clsGalaxyMediator:   GalaxyMediator   = cast(GalaxyMediator, None)
-
-    clsMessageConsoleProxy:   MessageConsoleProxy   = cast(MessageConsoleProxy, None)
-    clsMessageConsoleSection: MessageConsoleSection = cast(MessageConsoleSection, None)
 
     @classmethod
     def setUpClass(cls):
         ProjectTestBase.setUpClass()
-
-        TestFutureEventHandlers._setupGame()
         TestFutureEventHandlers.clsLogger.debug(f'Running TestFutureEventHandlers')
 
     def setUp(self):
+        """
+        Reset and construct singletons per test rather than at class declaration time.
+        Other test modules call resetSingletons() during suite execution, which would
+        orphan import-time instances, and per-test resets prevent cross-test state leakage.
+        """
         super().setUp()
 
-        self._gameSettings: GameSettings = TestFutureEventHandlers.clsGameSettings
-        self._gameState:    GameState    = TestFutureEventHandlers.clsGameState
-        self._gameEngine:   GameEngine   = TestFutureEventHandlers.clsGameEngine
-        self._intelligence: Intelligence = TestFutureEventHandlers.clsIntelligence
-        self._computer:     Computer     = TestFutureEventHandlers.clsComputer
-        self._galaxy:       Galaxy       = TestFutureEventHandlers.clsGalaxy
+        ProjectTestBase.resetSingletons()
 
-        self._eventEngine:      EventEngine         = TestFutureEventHandlers.clsEventEngine
-        self._quadrantMediator: QuadrantMediator    = TestFutureEventHandlers.clsQuadrantMediator
-        self._galaxyMediator:   GalaxyMediator      = TestFutureEventHandlers.clsGalaxyMediator
+        self._gameSettings: GameSettings = GameSettings()
+        self._gameState:    GameState    = GameState()
+        self._gameEngine:   GameEngine   = GameEngine()
+        self._intelligence: Intelligence = Intelligence()
+        self._computer:     Computer     = Computer()
+        self._galaxy:       Galaxy       = Galaxy()
 
-        self._messageConsoleProxy:   MessageConsoleProxy   = TestFutureEventHandlers.clsMessageConsoleProxy
-        self._messageConsoleSection: MessageConsoleSection = TestFutureEventHandlers.clsMessageConsoleSection
-        self._eventHandlers:         FutureEventHandlers   = FutureEventHandlers(self._messageConsoleProxy)
+        self._messageConsoleSection: MessageConsoleSection = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+        self._messageConsoleProxy:   MessageConsoleProxy   = MessageConsoleProxy()
+        self._messageConsoleProxy.console = self._messageConsoleSection
+
+        self._quadrantMediator: QuadrantMediator = QuadrantMediator()
+        self._galaxyMediator:   GalaxyMediator   = GalaxyMediator()
+
+        self._eventEngine:   EventEngine         = EventEngine(self._messageConsoleProxy)
+        self._eventHandlers: FutureEventHandlers = FutureEventHandlers(self._messageConsoleProxy)
 
     def testSuperNovaEventHandlerKlingonsAreDead(self):
 
-        self._setupGame()
         fEvent: FutureEvent = self._generateArtificialEvent(FutureEventType.SUPER_NOVA)
         self._testEnemyDeadHandler(fEvent=fEvent, enemyName='Klingon')
 
     def testSuperNovaEventHandlerCommandersAreDead(self):
 
-        self._setupGame()
         fEvent: FutureEvent = self._generateArtificialEvent(FutureEventType.SUPER_NOVA)
         self._testEnemyDeadHandler(fEvent=fEvent, enemyName='Commander')
 
     def testSuperNovaEventHandlerSuperCommandersAreDead(self):
 
-        self._setupGame()
         fEvent: FutureEvent = self._generateArtificialEvent(FutureEventType.SUPER_NOVA)
         self._testEnemyDeadHandler(fEvent=fEvent, enemyName='SuperCommander')
 
     def testSuperNovaEventStarBaseDestroyed(self):
 
-        self._setupGame()
         fEvent:                FutureEvent = self._generateArtificialEvent(FutureEventType.SUPER_NOVA)
         previousStarBaseCount: int         = self._gameState.starBaseCount
 
@@ -109,8 +98,6 @@ class TestFutureEventHandlers(ProjectTestBase):
         self.assertEqual(expectedStarBaseCount, actualStarBaseCount, 'StarBase not properly destroyed')
 
     def testSuperNovaEventPlanetDestroyed(self):
-
-        self._setupGame()
 
         fEvent:              FutureEvent = self._generateArtificialEvent(FutureEventType.SUPER_NOVA)
         previousPlanetCount: int         = self._gameState.planetCount
@@ -130,7 +117,6 @@ class TestFutureEventHandlers(ProjectTestBase):
         """
         Destroy all the StarBases and then try one more time
         """
-        self._setupGame()
         self.logger.debug(f'Before starbase count: {self._gameState.starBaseCount}')
         quadrant:    Quadrant    = self._getATestEventQuadrant()
         coordinates: Coordinates = quadrant.coordinates
@@ -147,7 +133,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         saveStarBaseCount: int = self._gameState.starBaseCount
 
         while self._gameState.starBaseCount > 0:
-            if maxSearches > TestFutureEventHandlers.MAX_LOOPS:
+            if maxSearches > MAX_LOOPS:
                 break
             if coordinates is None:
                 self.logger.warning(f'Random starbase search failed try again')
@@ -169,7 +155,7 @@ class TestFutureEventHandlers(ProjectTestBase):
                 coordinates = self._galaxy.getStarBaseCoordinates()
                 maxSearches += 1
 
-        if maxSearches < TestFutureEventHandlers.MAX_LOOPS:
+        if maxSearches < MAX_LOOPS:
             self.assertEqual(0, self._gameState.starBaseCount, 'Did not destroy all StarBases')
 
             coordinates                = self._intelligence.generateQuadrantCoordinates()
@@ -218,8 +204,6 @@ class TestFutureEventHandlers(ProjectTestBase):
     def testCommanderAttacksBaseEventHandler(self):
         """
         """
-        self._setupGame()
-
         self._eventEngine.makeUnSchedulable(FutureEventType.TRACTOR_BEAM)
 
         fEvent: FutureEvent = self._generateArtificialEvent(FutureEventType.COMMANDER_ATTACKS_BASE)
@@ -294,38 +278,6 @@ class TestFutureEventHandlers(ProjectTestBase):
         actualRemainingEnemies:   int = getattr(self._gameState, gsPropertyName)
 
         self.assertEqual(expectedRemainingEnemies, actualRemainingEnemies, f'Game State was not updated for {enemyName}s')
-
-    @classmethod
-    def _setupGame(cls):
-        """
-        Assumes the game setting location has been set
-
-        Since the game mechanics are run by singletons set them up once
-        at the start of this test class.  Then each instance test will just
-        use the pre-initialized singletons
-
-        The initialization code copied from PyTrekView
-        TODO: perhaps should go in a utility class so it is always current
-
-        """
-        ProjectTestBase.resetSingletons()
-
-        TestFutureEventHandlers.clsGameSettings = GameSettings()     # Be able to read the preferences file
-        TestFutureEventHandlers.clsGameState    = GameState()        # Set up the game parameters which uses the above
-        TestFutureEventHandlers.clsGameEngine   = GameEngine()       # Then the engine needs to be initialized
-        TestFutureEventHandlers.clsIntelligence = Intelligence()
-        TestFutureEventHandlers.clsComputer     = Computer()
-        TestFutureEventHandlers.clsGalaxy       = Galaxy()
-
-        TestFutureEventHandlers.clsQuadrantMediator = QuadrantMediator()
-        TestFutureEventHandlers.clsGalaxyMediator   = GalaxyMediator()      # This essentially finishes initializing most of the game
-
-        TestFutureEventHandlers.clsMessageConsoleSection = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
-        TestFutureEventHandlers.clsMessageConsoleProxy   = MessageConsoleProxy()
-
-        TestFutureEventHandlers.clsMessageConsoleProxy.console = TestFutureEventHandlers.clsMessageConsoleSection
-
-        TestFutureEventHandlers.clsEventEngine  = EventEngine(TestFutureEventHandlers.clsMessageConsoleProxy)
 
 
 def suite() -> TestSuite:
