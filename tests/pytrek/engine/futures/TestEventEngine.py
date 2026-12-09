@@ -155,7 +155,7 @@ class TestEventEngine(ProjectTestBase):
 
         TestEventEngine.clsMessageConsoleProxy.console = TestEventEngine.clsMessageConsoleSection
 
-        TestEventEngine.clsEventEngine       = EventEngine(TestEventEngine.clsMessageConsoleProxy)
+        TestEventEngine.clsEventEngine       = EventEngine()
 
 
 def suite() -> TestSuite:

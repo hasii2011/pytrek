@@ -100,12 +100,7 @@ class DeviceManager(metaclass=SingletonV3):
     def _reportRepair(self, device: Device, repairUnits: float):
 
         msg: str = f'Device: {device.deviceType.name} repaired, by {repairUnits} units'
-        #
-        # Simplify unit testing
-        if self._messageConsole.initialized is False:
-            self.logger.warning(f'Message console not initialized')
-        else:
-            self._messageConsole.displayMessage(msg)
+        self._messageConsole.displayMessage(msg)
         self.logger.info(msg)
 
     def __repr__(self):

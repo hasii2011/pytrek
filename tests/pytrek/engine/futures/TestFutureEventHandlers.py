@@ -63,7 +63,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         self._quadrantMediator: QuadrantMediator = QuadrantMediator()
         self._galaxyMediator:   GalaxyMediator   = GalaxyMediator()
 
-        self._eventEngine:   EventEngine         = EventEngine(self._messageConsoleProxy)
+        self._eventEngine:   EventEngine         = EventEngine()
         self._eventHandlers: FutureEventHandlers = FutureEventHandlers(self._messageConsoleProxy)
 
     def testSuperNovaEventHandlerKlingonsAreDead(self):

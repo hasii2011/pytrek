@@ -38,14 +38,7 @@ class EventEngine(metaclass=SingletonV3):
     a check for events. It exists so the check for zero does not have to be exact.
     
     """
-    def __init__(self, *args):
-        """
-
-        Args:
-            *args:  Arg 0 is the message console
-
-        Returns:
-        """
+    def __init__(self):
 
         self.logger: Logger = getLogger(__name__)
 
@@ -55,7 +48,7 @@ class EventEngine(metaclass=SingletonV3):
         self._devices:      DeviceManager = DeviceManager()
         self._eventMap:     EventMap      = self._setupEventMap()
 
-        self._messageConsole: MessageConsoleProxy = args[0]
+        self._messageConsole: MessageConsoleProxy = MessageConsoleProxy()
         self._eventCreator:   EventCreator        = EventCreator(self._messageConsole)
 
         self.logger.debug(f"{self._gameState.remainingGameTime=} eventMap: {self.__repr__()}")

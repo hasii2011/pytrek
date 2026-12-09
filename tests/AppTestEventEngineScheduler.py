@@ -113,7 +113,7 @@ class AppTestEventScheduler(View):
         self._messageConsoleProxy: MessageConsoleProxy = MessageConsoleProxy()
         self._messageConsoleProxy.console = self._messageConsole
 
-        self._eventEngine:      EventEngine                 = EventEngine(self._messageConsoleProxy)
+        self._eventEngine:      EventEngine                 = EventEngine()
         self._quadrantMediator: QuadrantMediator            = QuadrantMediator()
 
         self._quadrant: Quadrant = self._galaxy.currentQuadrant

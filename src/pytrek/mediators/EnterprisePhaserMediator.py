@@ -59,7 +59,6 @@ class EnterprisePhaserMediator(BaseMediator):
         # self._messageConsole: MessageConsole = MessageConsole()
         self._soundMachine:   SoundMachine   = SoundMachine()
 
-        assert MessageConsoleProxy().initialized is True, 'Console proxy needs to be already initialized'
         self._messageConsole: MessageConsoleProxy = MessageConsoleProxy()
 
         self._phaserBolts: SpriteList = SpriteList()

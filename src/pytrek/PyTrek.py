@@ -52,6 +52,7 @@ from pytrek.commandparser.InvalidCommandValueException import InvalidCommandValu
 from pytrek.engine.Computer import Computer
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
+from pytrek.engine.futures.EventEngine import EventEngine
 from pytrek.gui.CommandInputSection import CommandInputSection
 
 from pytrek.gui.ConsoleMessageType import ConsoleMessageType
@@ -97,6 +98,7 @@ class PyTrekV2(View):
         self._intelligence: Intelligence             = cast(Intelligence, None)     # noqa
         self._computer:     Computer                 = cast(Computer, None)         # noqa
         self._gameEngine:   GameEngine               = cast(GameEngine, None)       # noqa
+        self._eventEngine:  EventEngine
         self._gameState:    GameState                = cast(GameState, None)        # noqa
         self._gameSettings: GameSettings             = cast(GameSettings, None)     # noqa
         self._galaxy:       Galaxy                   = cast(Galaxy, None)           # noqa
@@ -160,12 +162,11 @@ class PyTrekV2(View):
         self._intelligence = Intelligence()
         self._computer     = Computer()
         self._galaxy       = Galaxy()           # This essentially finishes initializing most of the game
+        self._eventEngine  = EventEngine()
 
     def _setupUI(self):
         """
         Create the UI sections including the overlays like long range scan and the warp visual
-        The initialization order is fragile
-        Message console has to be setup first, because the enterprise mediator is a MissesMediator
         """
         #
         # Message console is public because subsections use it to send messages

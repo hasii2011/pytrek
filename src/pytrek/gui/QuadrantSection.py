@@ -25,7 +25,6 @@ from pytrek.engine.futures.EventEngine import EventEngine
 from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.gui.BaseSection import BaseSection
 from pytrek.gui.Common import drawQuadrantGrid
-from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
 from pytrek.mediators.EnterpriseMediator import EnterpriseMediator
 from pytrek.mediators.GalaxyMediator import GalaxyMediator
@@ -74,10 +73,7 @@ class QuadrantSection(BaseSection):
 
         self._quadrantMediator:   QuadrantMediator   = QuadrantMediator()
 
-        self._messageConsoleProxy: MessageConsoleProxy = MessageConsoleProxy()
-        assert self._messageConsoleProxy.initialized is True, 'The console proxy should have set up at game startup'
-
-        self._eventEngine:  EventEngine  = EventEngine(self._messageConsoleProxy)
+        self._eventEngine:  EventEngine  = EventEngine()
         self._soundMachine: SoundMachine = SoundMachine()
 
         self._enterprise: Enterprise = self._gameState.enterprise

@@ -31,7 +31,6 @@ from pytrek.engine.futures.FutureEvent import FutureEvent
 from pytrek.engine.futures.FutureEventType import FutureEventType
 
 from pytrek.gui.BaseSection import BaseSection
-from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
 from pytrek.model.Coordinates import Coordinates
 
@@ -98,9 +97,7 @@ class StatusConsoleSection(BaseSection):
         self._gameSettings: GameSettings = GameSettings()
         self._gameState:    GameState    = GameState()
 
-        assert MessageConsoleProxy().initialized is True, 'The console proxy should have been set up at game startup'
-
-        self._eventEngine:      EventEngine   = EventEngine(MessageConsoleProxy())
+        self._eventEngine:      EventEngine   = EventEngine()
         self._statusProperties: PropertyNames = self._createStatusPropertyNameList()
 
         # --- Reusable Text Object Setup ---

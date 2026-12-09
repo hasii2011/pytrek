@@ -55,7 +55,6 @@ class GalaxyMediator(metaclass=SingletonV3):
         self._intelligence: Intelligence = Intelligence()
 
         self._messageConsoleProxy: MessageConsoleProxy = MessageConsoleProxy()
-        assert self._messageConsoleProxy.initialized is True, 'The console proxy should have set up at game startup'
 
     def doWarp(self, currentCoordinates: Coordinates, destinationCoordinates: Coordinates):
         """

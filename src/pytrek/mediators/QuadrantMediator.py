@@ -93,7 +93,6 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._epm: EnterprisePhaserMediator      = EnterprisePhaserMediator()
 
         self._messageConsole: MessageConsoleProxy = MessageConsoleProxy()
-        assert self._messageConsole.initialized is True, 'Console proxy needs to be already initialized'
 
         self._soundMachine:   SoundMachine   = SoundMachine()
 

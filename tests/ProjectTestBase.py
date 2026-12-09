@@ -3,10 +3,13 @@ from codeallybasic.UnitTestBase import UnitTestBase
 
 from pytrek.GameState import GameState
 
+from pytrek.engine.Computer import Computer
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.devices.DeviceManager import DeviceManager
 from pytrek.engine.futures.EventEngine import EventEngine
+
+from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
 from pytrek.mediators.GalaxyMediator import GalaxyMediator
 from pytrek.mediators.QuadrantMediator import QuadrantMediator
@@ -38,12 +41,15 @@ class ProjectTestBase(UnitTestBase):
         """
         Force stateful singletons to re-initialize
         """
-        GameSettings._instances     = {}
-        GameState._instances        = {}
-        GalaxyMediator._instances   = {}
-        QuadrantMediator._instances = {}
-        EventEngine._instances      = {}
-        Galaxy._instances           = {}
-        Intelligence._instances     = {}
-        GameEngine._instances       = {}
-        DeviceManager._instances    = {}
+        GameSettings._instances        = {}
+        GameState._instances           = {}
+        GalaxyMediator._instances      = {}
+        QuadrantMediator._instances    = {}
+        EventEngine._instances         = {}
+        Galaxy._instances              = {}
+        Intelligence._instances        = {}
+        GameEngine._instances          = {}
+        DeviceManager._instances       = {}
+        Computer._instances            = {}
+        MessageConsoleProxy._instances = {}
+
