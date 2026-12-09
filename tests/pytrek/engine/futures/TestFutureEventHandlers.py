@@ -13,12 +13,16 @@ from pytrek.engine.futures.FutureEventType import FutureEventType
 from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 from pytrek.gui.MessageConsoleSection import MessageConsoleSection
+
+from pytrek.gui.gamepieces.commander.Commander import Commander
+
 from pytrek.mediators.GalaxyMediator import GalaxyMediator
 from pytrek.mediators.QuadrantMediator import QuadrantMediator
 
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
+from pytrek.model.SectorType import SectorType
 
 from pytrek.settings.GameSettings import GameSettings
 
@@ -128,9 +132,9 @@ class TestFutureEventHandlers(ProjectTestBase):
         fEvent.starDate            = self._gameState.starDate
         fEvent.quadrantCoordinates = coordinates
 
-        gameState: GameState = self._gameState
-        maxSearches: int     = 0
-        saveStarBaseCount: int = self._gameState.starBaseCount
+        gameState:         GameState = self._gameState
+        maxSearches:       int       = 0
+        saveStarBaseCount: int       = self._gameState.starBaseCount
 
         while self._gameState.starBaseCount > 0:
             if maxSearches > MAX_LOOPS:
@@ -209,6 +213,149 @@ class TestFutureEventHandlers(ProjectTestBase):
         fEvent: FutureEvent = self._generateArtificialEvent(FutureEventType.COMMANDER_ATTACKS_BASE)
 
         self._eventHandlers.commanderAttacksBaseEventHandler(currentEvent=fEvent)
+
+    def testCommanderAttacksBaseMovesCommanderIntoStarBaseQuadrant(self):
+        """
+        Verify issue #150: commanderAttacksBaseEventHandler relocates a live Commander
+        from its source quadrant into the targeted StarBase quadrant and schedules
+        COMMANDER_DESTROYS_BASE.
+        """
+        self._clearAllCommanders()
+        enterpriseCoords: Coordinates = Coordinates(x=0, y=0)
+        sourceCoords:     Coordinates = Coordinates(x=1, y=1)
+        targetCoords:     Coordinates = Coordinates(x=2, y=2)
+
+        self._gameState.currentQuadrantCoordinates = enterpriseCoords
+        sourceQuadrant: Quadrant = self._galaxy.getQuadrant(sourceCoords)
+        targetQuadrant: Quadrant = self._galaxy.getQuadrant(targetCoords)
+
+        commander: Commander = sourceQuadrant.addCommander()
+        self._gameState.remainingCommanders = 1
+        oldSectorCoords: Coordinates = commander.gameCoordinates
+
+        if targetQuadrant.hasStarBase is False:
+            targetQuadrant.addStarBase()
+            self._gameState.starBaseCount += 1
+
+        attackEvent: FutureEvent = FutureEvent(
+            type=FutureEventType.COMMANDER_ATTACKS_BASE,
+            starDate=self._gameState.starDate,
+            quadrantCoordinates=targetCoords
+        )
+        self._eventHandlers.commanderAttacksBaseEventHandler(currentEvent=attackEvent)
+
+        self.assertEqual(0, sourceQuadrant.commanderCount, 'Source quadrant should no longer have the moved Commander')
+        self.assertEqual(SectorType.EMPTY, sourceQuadrant.getSector(oldSectorCoords).type, 'Old Commander sector should be EMPTY')
+        self.assertEqual(1, targetQuadrant.commanderCount, 'Target StarBase quadrant should now contain the attacking Commander')
+        self.assertIn(commander, targetQuadrant.commanders, 'Moved Commander should be in target quadrant commanders list')
+        self.assertEqual(SectorType.COMMANDER, targetQuadrant.getSector(commander.gameCoordinates).type, 'New Commander sector should be COMMANDER')
+
+        destroyEvent: FutureEvent = self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
+        self.assertEqual(targetCoords, destroyEvent.quadrantCoordinates, 'Destroy event should target the StarBase quadrant')
+        self.assertGreater(destroyEvent.starDate, 0.0, 'Destroy event should be scheduled')
+
+    def testCommanderAttacksBaseSkipsCommanderInEnterpriseQuadrant(self):
+        """
+        Verify issue #150: a Commander already fighting the Enterprise is not pulled
+        out of the Enterprise quadrant to attack a distant StarBase.
+        """
+        self._clearAllCommanders()
+        enterpriseCoords: Coordinates = Coordinates(x=0, y=0)
+        targetCoords:     Coordinates = Coordinates(x=3, y=3)
+
+        self._gameState.currentQuadrantCoordinates = enterpriseCoords
+        enterpriseQuadrant: Quadrant = self._galaxy.getQuadrant(enterpriseCoords)
+        targetQuadrant:     Quadrant = self._galaxy.getQuadrant(targetCoords)
+
+        enterpriseQuadrant.addCommander()
+        self._gameState.remainingCommanders = 1
+
+        if targetQuadrant.hasStarBase is False:
+            targetQuadrant.addStarBase()
+            self._gameState.starBaseCount += 1
+
+        attackEvent: FutureEvent = FutureEvent(
+            type=FutureEventType.COMMANDER_ATTACKS_BASE,
+            starDate=self._gameState.starDate,
+            quadrantCoordinates=targetCoords
+        )
+        self._eventHandlers.commanderAttacksBaseEventHandler(currentEvent=attackEvent)
+
+        self.assertEqual(1, enterpriseQuadrant.commanderCount, 'Commander in Enterprise quadrant must not be moved away')
+        self.assertEqual(0, targetQuadrant.commanderCount, 'Target quadrant should remain without a Commander')
+        destroyEvent: FutureEvent = self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
+        self.assertEqual(0.0, destroyEvent.starDate, 'Destroy event should not be scheduled when no eligible Commander exists')
+
+    def testCommanderDestroysBaseCancelledWhenAttackingCommanderKilled(self):
+        """
+        Verify issue #150: if the attacking Commander in the StarBase quadrant is
+        destroyed before COMMANDER_DESTROYS_BASE fires, the StarBase survives even
+        when other Commanders remain elsewhere in the galaxy.
+        """
+        self._clearAllCommanders()
+        otherCoords:  Coordinates = Coordinates(x=1, y=1)
+        targetCoords: Coordinates = Coordinates(x=4, y=4)
+
+        otherQuadrant:  Quadrant = self._galaxy.getQuadrant(otherCoords)
+        targetQuadrant: Quadrant = self._galaxy.getQuadrant(targetCoords)
+
+        otherQuadrant.addCommander()
+        self._gameState.remainingCommanders = 1
+
+        if targetQuadrant.hasStarBase is False:
+            targetQuadrant.addStarBase()
+            self._gameState.starBaseCount += 1
+
+        beforeStarBases: int = self._gameState.starBaseCount
+        destroyEvent: FutureEvent = FutureEvent(
+            type=FutureEventType.COMMANDER_DESTROYS_BASE,
+            starDate=self._gameState.starDate,
+            quadrantCoordinates=targetCoords
+        )
+        self._eventEngine.scheduleEvent(futureEvent=destroyEvent)
+        self._eventHandlers.commanderDestroysBaseEventHandler(futureEvent=destroyEvent)
+
+        self.assertTrue(targetQuadrant.hasStarBase, 'StarBase should survive when no Commander is in its quadrant')
+        self.assertEqual(beforeStarBases, self._gameState.starBaseCount, 'StarBase count should be unchanged')
+        self.assertEqual(0.0, self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE).starDate, 'Destroy event must be unscheduled')
+
+    def testCommanderDestroysBaseRemovesStarBaseWhenCommanderPresent(self):
+        """
+        Verify COMMANDER_DESTROYS_BASE removes the StarBase and clears its sector
+        when the attacking Commander is still present in the quadrant.
+        """
+        self._clearAllCommanders()
+        targetCoords: Coordinates = Coordinates(x=5, y=5)
+        targetQuadrant: Quadrant  = self._galaxy.getQuadrant(targetCoords)
+
+        targetQuadrant.addCommander()
+        self._gameState.remainingCommanders = 1
+
+        if targetQuadrant.hasStarBase is False:
+            targetQuadrant.addStarBase()
+            self._gameState.starBaseCount += 1
+
+        starBaseCoords:  Coordinates = targetQuadrant.starBase.gameCoordinates
+        beforeStarBases: int         = self._gameState.starBaseCount
+        destroyEvent: FutureEvent = FutureEvent(
+            type=FutureEventType.COMMANDER_DESTROYS_BASE,
+            starDate=self._gameState.starDate,
+            quadrantCoordinates=targetCoords
+        )
+        self._eventEngine.scheduleEvent(futureEvent=destroyEvent)
+        self._eventHandlers.commanderDestroysBaseEventHandler(futureEvent=destroyEvent)
+
+        self.assertFalse(targetQuadrant.hasStarBase, 'StarBase should be destroyed')
+        self.assertEqual(beforeStarBases - 1, self._gameState.starBaseCount, 'StarBase count should decrement by 1')
+        self.assertEqual(SectorType.EMPTY, targetQuadrant.getSector(starBaseCoords).type, 'Destroyed StarBase sector should be EMPTY')
+        self.assertEqual(0.0, self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE).starDate, 'Destroy event must be unscheduled')
+
+    def _clearAllCommanders(self):
+        for quadrantRow in self._galaxy.quadrants:
+            for quadrant in quadrantRow:
+                while quadrant.commanderCount > 0:
+                    quadrant.removeCommander()
+        self._gameState.remainingCommanders = 0
 
     def _generateArtificialEvent(self, eventType: FutureEventType) -> FutureEvent:
 

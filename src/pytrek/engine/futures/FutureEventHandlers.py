@@ -11,7 +11,10 @@ from pytrek.engine.futures.FutureEvent import FutureEvent
 from pytrek.engine.futures.FutureEventType import FutureEventType
 
 from pytrek.gui.ConsoleMessageType import ConsoleMessageType
+from pytrek.engine.ShipCondition import ShipCondition
+
 from pytrek.gui.gamepieces.GamePieceTypes import Enemies
+from pytrek.gui.gamepieces.commander.Commander import Commander
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
@@ -71,7 +74,7 @@ class FutureEventHandlers:
 
         if quadrant.hasStarBase is True:
             self._gameState.starBaseCount -= 1
-            quadrant.hasStarBase = False
+            quadrant.removeStarBase()
             self._messageConsole.displayMessage(f'Starbase in quadrant {quadrant.coordinates} destroyed')
 
         if quadrant.hasPlanet is True:
@@ -111,30 +114,38 @@ class FutureEventHandlers:
 
     def commanderAttacksBaseEventHandler(self, currentEvent: FutureEvent):
         """
-        Don't schedule another command attacks base until the destroy base event fires
+        Relocates a random live Commander (outside the Enterprise's quadrant)
+        into the targeted StarBase quadrant and schedules COMMANDER_DESTROYS_BASE.
 
         Args:
-            currentEvent:  The event that just occurred
+            currentEvent: The event that just occurred
         """
         from pytrek.engine.futures.EventEngine import EventEngine
 
-        if self._canCommanderAttackAStarBase() is True:
-            self._standardAnnouncement(currentEvent.starDate)
-            self._messageConsole.displayMessage(f'Commander attacking StarBase in {currentEvent.quadrantCoordinates}',
-                                                messageType=ConsoleMessageType.Warning)
-            newEvent: FutureEvent = FutureEvent()
-            newEvent.callback            = self.commanderDestroysBaseEventHandler
-            newEvent.type                = FutureEventType.COMMANDER_DESTROYS_BASE
-            newEvent.quadrantCoordinates = currentEvent.quadrantCoordinates
-            newEvent.starDate            = self._gameState.starDate + self._intelligence.computeBaseDestroyedInterval()
-            eventEngine: EventEngine = EventEngine()
-            eventEngine.scheduleEvent(futureEvent=newEvent)
-        else:
-
+        if self._canCommanderAttackAStarBase() is False:
             self.logger.info(f'Out of StarBases or all commanders are dead.  So no attacking StarBases')
-            eventEngine = EventEngine()
+            eventEngine: EventEngine = EventEngine()
             eventEngine.unScheduleEvent(FutureEventType.COMMANDER_ATTACKS_BASE)
             eventEngine.makeUnSchedulable(FutureEventType.COMMANDER_ATTACKS_BASE)
+            return
+
+        targetCoordinates: Coordinates | None = self._resolveAttackTargetCoordinates(currentEvent.quadrantCoordinates)
+        if targetCoordinates is None:
+            return
+
+        sourceQuadrant: Quadrant | None = self._galaxy.findCommanderQuadrant(excludeCoordinates=self._gameState.currentQuadrantCoordinates)
+        if sourceQuadrant is None:
+            self.logger.info('No eligible Commander outside the Enterprise quadrant to attack StarBase')
+            return
+
+        targetQuadrant: Quadrant = self._galaxy.getQuadrant(targetCoordinates)
+        if self._relocateCommanderToQuadrant(sourceQuadrant=sourceQuadrant, targetQuadrant=targetQuadrant) is False:
+            return
+
+        self._standardAnnouncement(currentEvent.starDate)
+        self._messageConsole.displayMessage(f'Commander attacking StarBase in {targetCoordinates}',
+                                            messageType=ConsoleMessageType.Warning)
+        self._scheduleCommanderDestroysBaseEvent(targetCoordinates=targetCoordinates)
 
     def commanderDestroysBaseEventHandler(self, futureEvent: FutureEvent):
         from pytrek.engine.futures.EventEngine import EventEngine
@@ -143,16 +154,12 @@ class FutureEventHandlers:
         eventEngine: EventEngine = EventEngine()
         quadrant:    Quadrant    = self._galaxy.getQuadrant(futureEvent.quadrantCoordinates)
 
-        if quadrant.hasStarBase is False or self._gameState.remainingCommanders == 0:
-            self.logger.info(f'StarBase in {futureEvent.quadrantCoordinates} already gone or no commanders remain; cancelling destroy event')
+        if quadrant.hasStarBase is False or quadrant.commanderCount == 0 or self._gameState.remainingCommanders == 0:
+            self.logger.info(f'StarBase in {futureEvent.quadrantCoordinates} already gone or attacking commander destroyed; cancelling destroy event')
         else:
             self._messageConsole.displayMessage(f'Commander destroyed StarBase in {futureEvent.quadrantCoordinates}',
                                                 messageType=ConsoleMessageType.Warning)
-
-            #
-            # Dispose of the starbase
-            #
-            quadrant.hasStarBase = False
+            quadrant.removeStarBase()
             self._gameState.starBaseCount -= 1
 
         # Always unschedule this one-shot event in both branches so EventEngine._checkEvents()
@@ -199,6 +206,49 @@ class FutureEventHandlers:
             self._gameState.recomputeRemainingGameTime()
             self.logger.debug(f'{message}')
             self._messageConsole.displayMessage(message)
+
+    def _resolveAttackTargetCoordinates(self, requestedCoordinates: Coordinates | None) -> Coordinates | None:
+        if requestedCoordinates is not None and self._galaxy.getQuadrant(requestedCoordinates).hasStarBase is True:
+            return requestedCoordinates
+
+        fallbackCoordinates: Coordinates | None = self._galaxy.getStarBaseCoordinates()
+        if fallbackCoordinates is None:
+            self.logger.info('No live StarBases found; skipping Commander attack')
+        return fallbackCoordinates
+
+    def _relocateCommanderToQuadrant(self, sourceQuadrant: Quadrant, targetQuadrant: Quadrant) -> bool:
+        """
+        Relocates a Commander from sourceQuadrant into targetQuadrant.
+        If the chosen Commander is already in the target StarBase quadrant
+        (from initial galaxy placement or a prior relocation), returns True
+        without redundantly moving it to a different sector.
+        """
+        relocated: bool = True
+
+        if sourceQuadrant.coordinates != targetQuadrant.coordinates:
+            commander: Commander | None = sourceQuadrant.removeCommander()
+            if commander is None:
+                self.logger.warning(f'Expected Commander in {sourceQuadrant.coordinates} but list was empty')
+                relocated = False
+            else:
+                targetQuadrant.placeExistingCommander(commander=commander)
+                if targetQuadrant.coordinates == self._gameState.currentQuadrantCoordinates:
+                    self._quadrantMediator.commanderList.append(commander)
+                    if self._gameState.shipCondition != ShipCondition.Docked:
+                        self._gameState.shipCondition = ShipCondition.Red
+
+        return relocated
+
+    def _scheduleCommanderDestroysBaseEvent(self, targetCoordinates: Coordinates):
+        from pytrek.engine.futures.EventEngine import EventEngine
+
+        newEvent: FutureEvent = FutureEvent()
+        newEvent.callback            = self.commanderDestroysBaseEventHandler
+        newEvent.type                = FutureEventType.COMMANDER_DESTROYS_BASE
+        newEvent.quadrantCoordinates = targetCoordinates
+        newEvent.starDate            = self._gameState.starDate + self._intelligence.computeBaseDestroyedInterval()
+        eventEngine: EventEngine = EventEngine()
+        eventEngine.scheduleEvent(futureEvent=newEvent)
 
     def _canCommanderAttackAStarBase(self) -> bool:
         """

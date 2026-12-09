@@ -9,6 +9,9 @@ from logging import getLogger
 from pytrek.Constants import QUADRANT_COLUMNS
 from pytrek.Constants import QUADRANT_ROWS
 
+from pytrek.engine.ArcadePoint import ArcadePoint
+
+from pytrek.gui.gamepieces.GamePiece import GamePiece
 from pytrek.gui.gamepieces.StarBase import StarBase
 from pytrek.gui.gamepieces.commander.Commander import Commander
 from pytrek.gui.gamepieces.Enterprise import Enterprise
@@ -343,6 +346,62 @@ class Quadrant:
         sector.sprite = self._starBase
 
         self.logger.info(f"Star Base @Sector {sector}")
+
+    def removeCommander(self) -> Commander | None:
+        """
+        Removes and returns a live Commander from this quadrant, clearing its
+        sector and detaching it from any active sprite lists.
+
+        Returns: The removed Commander, or None if none are present.
+        """
+        if len(self._commanders) == 0:
+            return None
+
+        commander: Commander = cast(Commander, self._commanders.pop())
+        self._commanderCount -= 1
+        sector: Sector = self.getSector(commander.gameCoordinates)
+        sector.type   = SectorType.EMPTY
+        sector.sprite = None
+        commander.remove_from_sprite_lists()
+
+        return commander
+
+    def placeExistingCommander(self, commander: Commander):
+        """
+        Places an existing Commander relocated from another quadrant into a
+        random empty sector of this quadrant.
+
+        Args:
+            commander: The Commander to relocate into this quadrant.
+        """
+        sector: Sector = self.getRandomEmptySector()
+        sector.type    = SectorType.COMMANDER
+        sector.sprite  = commander
+
+        arcadePoint: ArcadePoint = GamePiece.gamePositionToScreenPosition(sector.coordinates)
+        commander.gameCoordinates   = sector.coordinates
+        commander.center_x          = arcadePoint.x
+        commander.center_y          = arcadePoint.y
+        commander.lastTimeCheck     = round(self._gameEngine.gameClock)
+        commander.timeSinceMovement = self._gameEngine.gameClock
+
+        self._commanderCount += 1
+        self._commanders.append(cast(Enemy, commander))
+
+    def removeStarBase(self):
+        """
+        Removes this quadrant's StarBase, clearing its sector and detaching its sprite.
+        """
+        if self._hasStarBase is True:
+            if self._starBaseCoordinates is not None:
+                sector: Sector = self.getSector(self._starBaseCoordinates)
+                sector.type   = SectorType.EMPTY
+                sector.sprite = None
+            if self._starBase is not None:
+                self._starBase.remove_from_sprite_lists()
+                self._starBase = None
+            self._starBaseCoordinates = None
+            self._hasStarBase = False
 
     def decrementEnemyCount(self, enemy: Enemy):
         """

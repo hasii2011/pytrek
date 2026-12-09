@@ -7,11 +7,12 @@ from logging import Logger
 from logging import getLogger
 
 from itertools import count
+from random import choice
 
 from codeallybasic.SingletonV3 import SingletonV3
 
-from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import MAX_KLINGONS_PER_QUADRANT
 
 from pytrek.engine.GameEngine import GameEngine
@@ -26,6 +27,7 @@ from pytrek.GameState import GameState
 
 QuadrantRow = NewType('QuadrantRow', List[Quadrant])
 GalaxyGrid  = NewType('GalaxyGrid',  List[QuadrantRow])
+
 type OptionalCoordinates = Coordinates | None
 
 # SST2K quadrant clumping (klumper) formula constants:
@@ -61,40 +63,6 @@ class Galaxy(metaclass=SingletonV3):
 
         self.logger.info(f'Galaxy singleton initialized')
 
-    def _addEnemies(self):
-
-        gameSettings: GameSettings = self._gameSettings
-        """
-            For debugging purposes, collect a list of the coordinates where we placed Klingons;  
-            There may be duplicate coordinates if we randomly picked the same quadrant
-            """
-        self.logger.info(f'Galaxy: {gameSettings.collectKlingonQuadrantCoordinates=}')
-        if gameSettings.collectKlingonQuadrantCoordinates is True:
-            self._debugKlingonQuadrants: List[Coordinates] = []
-
-        if gameSettings.noKlingons is True:
-            self._gameState.remainingKlingons = 0
-        else:
-            self.__placeKlingonsInGalaxy()
-        if gameSettings.noCommanders is True:
-            self._gameState.remainingCommanders = 0
-        else:
-            self.__placeCommandersInGalaxy()
-        if gameSettings.noSuperCommanders is True:
-            self._gameState.remainingSuperCommanders = 0
-        else:
-            self.__placeSuperCommandersInGalaxy()
-
-        if (
-            gameSettings.noKlingons is True
-            or gameSettings.noCommanders is True
-            or gameSettings.noSuperCommanders is True
-        ):
-            self._gameState.syncRemainingResources()
-
-    def updateGalaxy(self):
-        """"""
-
     @property
     def currentQuadrant(self) -> Quadrant:
         return self._currentQuadrant
@@ -102,6 +70,9 @@ class Galaxy(metaclass=SingletonV3):
     @currentQuadrant.setter
     def currentQuadrant(self, quadrant: Quadrant):
         self._currentQuadrant = quadrant
+
+    def updateGalaxy(self):
+        """"""
 
     def getStarBaseCoordinates(self) -> Coordinates:
         """
@@ -144,12 +115,65 @@ class Galaxy(metaclass=SingletonV3):
 
         return cast(Coordinates, None)  # noqa
 
+    def findCommanderQuadrant(self, excludeCoordinates: Coordinates | None = None) -> Quadrant | None:
+        """
+        Finds a random quadrant containing at least one live Commander,
+        optionally excluding a specific quadrant (such as the Enterprise's).
+
+        Args:
+            excludeCoordinates: Optional quadrant coordinates to exclude.
+
+        Returns: A matching Quadrant, or None if no eligible Commander exists.
+        """
+        eligibleQuadrants: List[Quadrant] = []
+        for quadrantRow in self.quadrants:
+            for quadrant in quadrantRow:
+                if quadrant.commanderCount > 0:
+                    if excludeCoordinates is None or quadrant.coordinates != excludeCoordinates:
+                        eligibleQuadrants.append(quadrant)
+
+        if len(eligibleQuadrants) == 0:
+            return None
+
+        return choice(eligibleQuadrants)
+
     def getQuadrant(self, quadrantCoordinates: Coordinates) -> Quadrant:
 
         quadrantRow: QuadrantRow = self.quadrants[quadrantCoordinates.y]
         quadrant:    Quadrant    = quadrantRow[quadrantCoordinates.x]
 
         return quadrant
+
+    def _addEnemies(self):
+
+        gameSettings: GameSettings = self._gameSettings
+        """
+            For debugging purposes, collect a list of the coordinates where we placed Klingons;  
+            There may be duplicate coordinates if we randomly picked the same quadrant
+            """
+        self.logger.info(f'Galaxy: {gameSettings.collectKlingonQuadrantCoordinates=}')
+        if gameSettings.collectKlingonQuadrantCoordinates is True:
+            self._debugKlingonQuadrants: List[Coordinates] = []
+
+        if gameSettings.noKlingons is True:
+            self._gameState.remainingKlingons = 0
+        else:
+            self.__placeKlingonsInGalaxy()
+        if gameSettings.noCommanders is True:
+            self._gameState.remainingCommanders = 0
+        else:
+            self.__placeCommandersInGalaxy()
+        if gameSettings.noSuperCommanders is True:
+            self._gameState.remainingSuperCommanders = 0
+        else:
+            self.__placeSuperCommandersInGalaxy()
+
+        if (
+            gameSettings.noKlingons is True
+            or gameSettings.noCommanders is True
+            or gameSettings.noSuperCommanders is True
+        ):
+            self._gameState.syncRemainingResources()
 
     def _starBaseLinearSearch(self) -> OptionalCoordinates:
 
