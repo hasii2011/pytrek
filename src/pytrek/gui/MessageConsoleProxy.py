@@ -1,6 +1,4 @@
 
-from typing import cast
-
 from logging import Logger
 from logging import getLogger
 
@@ -22,7 +20,7 @@ class MessageConsoleProxy(metaclass=SingletonV3):
     def __init__(self):
         self.logger: Logger = getLogger(__name__)
 
-        self._console: MessageConsoleSection = cast(MessageConsoleSection, None)
+        self._console: MessageConsoleSection | None =  None
 
     @property
     def initialized(self) -> bool:
@@ -30,11 +28,17 @@ class MessageConsoleProxy(metaclass=SingletonV3):
             return False
         return True
 
-    def _consoleDisplay(self, console: MessageConsoleSection):
-        self._console = console
+    def _consoleDisplay(self, messageConsoleSection: MessageConsoleSection):
+        """
+            Write only property to set the appropriate console writer
+            Args:
+                messageConsoleSection:
 
-    # noinspection PyTypeChecker
-    console = property(fget=None, fset=_consoleDisplay, doc='Write only property to set the appropriate console writer')
+        """
+        self._console = messageConsoleSection
+
+    console = property(fget=None, fset=_consoleDisplay, fdel=None)
 
     def displayMessage(self, message: str, messageType: ConsoleMessageType = ConsoleMessageType.Normal):
+        assert self._console is not None, 'Developer error.  bad initialization'
         self._console.displayMessage(message=message, messageType=messageType)
