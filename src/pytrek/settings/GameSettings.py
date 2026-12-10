@@ -29,6 +29,7 @@ from pytrek.settings.Defaults import DEFAULT_GAME_LENGTH_FACTOR
 from pytrek.settings.Defaults import DEFAULT_LONE_COMMANDER_PROBABILITY
 from pytrek.settings.Defaults import DEFAULT_MAXIMUM_COMMANDERS
 from pytrek.settings.Defaults import DEFAULT_SST_BASE_TIME_FACTOR
+from pytrek.settings.Defaults import DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER
 from pytrek.settings.SoundVolume import SoundVolume
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
@@ -89,6 +90,7 @@ SECTION_FACTORS: ValueDescriptions = ValueDescriptions(
         KeyName('photonTorpedoMisfireRate'):        ValueDescription(defaultValue='0.2',  deserializer=SecureConversions.secureFloat),
         KeyName('phaserBurstToTerminate'):          ValueDescription(defaultValue='20.0', deserializer=SecureConversions.secureFloat),
         KeyName('damageAdjuster'):                  ValueDescription(defaultValue='0.5',  deserializer=SecureConversions.secureFloat),
+        KeyName('superNovaIntervalMultiplier'):     ValueDescription(defaultValue=str(DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER), deserializer=SecureConversions.secureFloat),
     }
 )
 

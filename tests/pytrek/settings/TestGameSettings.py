@@ -12,6 +12,7 @@ from pytrek.settings.Defaults import DEFAULT_COMMANDER_RESOURCE_MULTIPLIER
 from pytrek.settings.Defaults import DEFAULT_LONE_COMMANDER_PROBABILITY
 from pytrek.settings.Defaults import DEFAULT_MAXIMUM_COMMANDERS
 from pytrek.settings.Defaults import DEFAULT_SST_BASE_TIME_FACTOR
+from pytrek.settings.Defaults import DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER
 from pytrek.settings.GameSettings import GameSettings
 from pytrek.settings.SoundVolume import SoundVolume
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
@@ -227,6 +228,7 @@ class TestGameSettings(ProjectTestBase):
         self.assertEqual(DEFAULT_COMMANDER_KLINGON_RATIO,       gameSettings.commanderKlingonRatio)
         self.assertEqual(DEFAULT_COMMANDER_RESOURCE_MULTIPLIER, gameSettings.commanderResourceMultiplier)
         self.assertEqual(DEFAULT_LONE_COMMANDER_PROBABILITY,    gameSettings.loneCommanderProbability)
+        self.assertEqual(DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER, gameSettings.superNovaIntervalMultiplier)
 
     def testGetDeveloper(self):
         gameSettings: GameSettings = GameSettings()
@@ -353,6 +355,20 @@ class TestGameSettings(ProjectTestBase):
         gameSettings.damageAdjuster = saveValue         # Restore it before we assert it
 
         self.assertEqual(0.75, setValue, 'Not correctly set')
+
+    def testSetSuperNovaIntervalMultiplier(self):
+        """
+        Issue #148:  The supernova interval multiplier must be player-configurable
+        """
+        gameSettings: GameSettings = GameSettings()
+
+        saveValue: float = gameSettings.superNovaIntervalMultiplier
+
+        gameSettings.superNovaIntervalMultiplier = 1.0
+        self.assertEqual(1.0, gameSettings.superNovaIntervalMultiplier, 'Value did not change')
+
+        gameSettings.superNovaIntervalMultiplier = saveValue
+        self.assertEqual(saveValue, gameSettings.superNovaIntervalMultiplier, 'Value was not restored')
 
     def testGetSetDebugEvents(self):
         gameSettings: GameSettings = GameSettings()
