@@ -1,8 +1,5 @@
 
 from typing import List
-from typing import cast
-
-from itertools import count
 
 from unittest import TestSuite
 from unittest import defaultTestLoader
@@ -24,33 +21,21 @@ from tests.ProjectTestBase import ProjectTestBase
 
 class TestGalaxy(ProjectTestBase):
 
-    MAX_GET_STARBASE_COORDINATES_RETRIES:  int = 128    # TODO make runtime configurable
-    MAX_GET_COMMANDER_COORDINATES_RETRIES: int = 128
-
-    clsGameSettings: GameSettings = cast(GameSettings, None)
-    clsGameState:    GameState    = cast(GameState, None)
-    clsGalaxy:       Galaxy       = cast(Galaxy, None)
-
     @classmethod
     def setUpClass(cls):
         ProjectTestBase.setUpClass()
 
-        ProjectTestBase.resetSingletons()
-
-        TestGalaxy.clsGameSettings = GameSettings()
-        TestGalaxy.clsGameSettings.collectKlingonQuadrantCoordinates = True
-
-        TestGalaxy.clsGameState = GameState()
-        TestGalaxy.clsGalaxy    = Galaxy()
-
     def setUp(self):
         super().setUp()
 
-        # Set the flag prior to instantiating the Galaxy singleton
-        self._gameSettings: GameSettings = TestGalaxy.clsGameSettings
+        ProjectTestBase.resetSingletons()
 
-        self._gameState: GameState = TestGalaxy.clsGameState
-        self._galaxy:    Galaxy    = TestGalaxy.clsGalaxy
+        # Set the flag prior to instantiating the Galaxy singleton
+        self._gameSettings: GameSettings = GameSettings()
+        self._gameSettings.collectKlingonQuadrantCoordinates = True
+
+        self._gameState:    GameState    = GameState()
+        self._galaxy:       Galaxy       = Galaxy()
 
         self.logger.info(f'setup:  {self._gameSettings.collectKlingonQuadrantCoordinates=}')
 
@@ -61,7 +46,7 @@ class TestGalaxy(ProjectTestBase):
     def testPlaceKlingonsInGalaxyCount(self):
         """
         Use the debug list created during initialization
-        Assumes that the runtime debug flag 'debug_collect_klingon_quadrant_coordinates' is set to True
+        Assumes that the runtime debug flag 'collectKlingonQuadrantCoordinates' is set to True
         """
         expectedKlingonCount: int = self._gameState.remainingKlingons
         #
@@ -77,8 +62,9 @@ class TestGalaxy(ProjectTestBase):
         """
         galaxy: Galaxy = self._galaxy
         debugKlingonQuadrants: List[Coordinates] = galaxy._debugKlingonQuadrants
+
         for coordinates in debugKlingonQuadrants:
-            kCoordinates: Coordinates = cast(Coordinates, coordinates)
+            kCoordinates: Coordinates = coordinates
             quadrant: Quadrant = galaxy.getQuadrant(kCoordinates)
             self.assertNotEqual(0, quadrant.klingonCount, 'We should have some Klingons in this quadrant')
             self.logger.debug(f'{kCoordinates=} {quadrant.klingonCount=}')
@@ -87,29 +73,18 @@ class TestGalaxy(ProjectTestBase):
 
         self.assertNotEqual(0, self._gameState.starBaseCount, 'Should always have some StarBases')
 
-        for x in count():
-            if x > TestGalaxy.MAX_GET_STARBASE_COORDINATES_RETRIES:
-                self.logger.warning(f'testGetStarBaseCoordinates, exceeded: {TestGalaxy.MAX_GET_STARBASE_COORDINATES_RETRIES} requests')
-                break
-            randomCoordinates: Coordinates = self._galaxy.getStarBaseCoordinates()
-            if randomCoordinates is not None:
-                x += 1
-                self.logger.info(f'testGetStarBaseCoordinates - passed after {x} retries')
-                self.assertTrue(True, 'We will say we passed')
-                break
+        coordinates: Coordinates | None = self._galaxy.getStarBaseCoordinates()
+        assert coordinates is not None, 'Should find a StarBase'
+        self.assertTrue(self._galaxy.getQuadrant(coordinates).hasStarBase, 'Returned quadrant should have a StarBase')
 
     def testGetCommanderCoordinates(self):
 
-        for x in count():
-            if x > TestGalaxy.MAX_GET_COMMANDER_COORDINATES_RETRIES:
-                self.logger.warning(f'testGetCommanderCoordinates, exceeded: {TestGalaxy.MAX_GET_COMMANDER_COORDINATES_RETRIES} requests')
-                break
-            randomCoordinates: Coordinates = self._galaxy.getStarBaseCoordinates()
-            if randomCoordinates is not None:
-                x += 1
-                self.logger.info(f'testGetCommanderCoordinates - passed after {x} retries')
-                self.assertTrue(True, 'We will say we passed')
-                break
+        coordinates: Coordinates | None = self._galaxy.getCommanderCoordinates()
+        if self._gameState.remainingCommanders == 0:
+            self.assertIsNone(coordinates, 'No Commanders should yield None')
+        else:
+            assert coordinates is not None, 'Should find a Commander'
+            self.assertGreater(self._galaxy.getQuadrant(coordinates).commanderCount, 0, 'Returned quadrant should have a Commander')
 
     def testQuadrantEnemyCapAndCommanderUniqueness(self):
 

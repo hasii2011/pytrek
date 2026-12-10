@@ -90,19 +90,22 @@ class FutureEventHandlers:
             #
             # Pick a random commander
             #
-            cmdrCoordinates: Coordinates = self._galaxy.getCommanderCoordinates()
-            self._messageConsole.displayMessage(f'Enterprise yanked to quadrant: {cmdrCoordinates}', messageType=ConsoleMessageType.Warning)
-            #
-            # Yank the Enterprise to the commander quadrant
-            #
-            tractorBeamComputation: TractorBeamComputation = self._intelligence.computeTractorBeamFactors(energy=self._gameState.energy)
-            self._messageConsole.displayMessage(f'Warp factor set to {tractorBeamComputation.warpFactor:.2f}',
-                                                messageType=ConsoleMessageType.Warning)
-            currentQuadrant: Quadrant = self._galaxy.currentQuadrant
-            self._galaxyMediator.doWarp(currentCoordinates=currentQuadrant.coordinates, destinationCoordinates=cmdrCoordinates)
+            cmdrCoordinates: Coordinates | None = self._galaxy.getCommanderCoordinates()
+            if cmdrCoordinates is None:
+                self.logger.warning('remainingCommanders > 0 but no Commander found in the galaxy')
+            else:
+                self._messageConsole.displayMessage(f'Enterprise yanked to quadrant: {cmdrCoordinates}', messageType=ConsoleMessageType.Warning)
+                #
+                # Yank the Enterprise to the commander quadrant
+                #
+                tractorBeamComputation: TractorBeamComputation = self._intelligence.computeTractorBeamFactors(energy=self._gameState.energy)
+                self._messageConsole.displayMessage(f'Warp factor set to {tractorBeamComputation.warpFactor:.2f}',
+                                                    messageType=ConsoleMessageType.Warning)
+                currentQuadrant: Quadrant = self._galaxy.currentQuadrant
+                self._galaxyMediator.doWarp(currentCoordinates=currentQuadrant.coordinates, destinationCoordinates=cmdrCoordinates)
 
-            cmdrQuadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=cmdrCoordinates)
-            self._quadrantMediator.enterQuadrant(quadrant=cmdrQuadrant, enterprise=self._gameState.enterprise)
+                cmdrQuadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=cmdrCoordinates)
+                self._quadrantMediator.enterQuadrant(quadrant=cmdrQuadrant, enterprise=self._gameState.enterprise)
 
         else:
             from pytrek.engine.futures.EventEngine import EventEngine

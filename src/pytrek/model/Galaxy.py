@@ -6,7 +6,6 @@ from typing import NewType
 from logging import Logger
 from logging import getLogger
 
-from itertools import count
 from random import choice
 
 from codeallybasic.SingletonV3 import SingletonV3
@@ -74,46 +73,41 @@ class Galaxy(metaclass=SingletonV3):
     def updateGalaxy(self):
         """"""
 
-    def getStarBaseCoordinates(self) -> Coordinates:
+    def getStarBaseCoordinates(self) -> OptionalCoordinates:
         """
-        Randomly search the galaxy for a quadrant that has a star base.
-        Loop trough MAX_STARBASE_SEARCHES;  If we cannot find one, perhaps
-        there are no star bases;  Return None
+        Single O(64) scan of the galaxy.
 
-        Returns:  The randomly located quadrant with a star base;  If no StarBases
-        left return None
+        Returns:  Coordinates of a uniformly random quadrant with a StarBase, or None if none remain
         """
-        maxStarbaseSearches: int = self._gameSettings.maxStarbaseSearches
-        for x in count():
-            if x > maxStarbaseSearches:
-                linearSearchCoordinates: OptionalCoordinates = self._starBaseLinearSearch()
-                if linearSearchCoordinates is None:
-                    self.logger.info(f'Really? there are no StarBase`s')
-                    break
-                return linearSearchCoordinates
+        starBaseCoordinates: List[Coordinates] = []
+        for quadrantRow in self.quadrants:
+            for quadrant in quadrantRow:
+                if quadrant.hasStarBase is True:
+                    starBaseCoordinates.append(quadrant.coordinates)
 
-            potentialCoordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
-            quadrant:             Quadrant    = self.getQuadrant(quadrantCoordinates=potentialCoordinates)
+        randomCoordinates: OptionalCoordinates = None
+        if len(starBaseCoordinates) > 0:
+            randomCoordinates = choice(starBaseCoordinates)
 
-            if quadrant.hasStarBase:
-                return potentialCoordinates
+        return randomCoordinates
 
-        return cast(Coordinates, None)  # noqa
+    def getCommanderCoordinates(self) -> OptionalCoordinates:
+        """
+        Single O(64) scan of the galaxy.
 
-    def getCommanderCoordinates(self) -> Coordinates:
+        Returns:  Coordinates of a uniformly random quadrant with a live Commander, or None if none remain
+        """
+        commanderCoordinates: List[Coordinates] = []
+        for quadrantRow in self.quadrants:
+            for quadrant in quadrantRow:
+                if quadrant.commanderCount > 0:
+                    commanderCoordinates.append(quadrant.coordinates)
 
-        maxCommanderSearches: int = self._gameSettings.maxCommanderSearches
+        randomCoordinates: OptionalCoordinates = None
+        if len(commanderCoordinates) > 0:
+            randomCoordinates = choice(commanderCoordinates)
 
-        for x in count():
-            if x > maxCommanderSearches:
-                self.logger.warning(f"There appear to be no live Commander's in the galaxy")
-                break
-            potentialCoordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
-            quadrant:             Quadrant    = self.getQuadrant(quadrantCoordinates=potentialCoordinates)
-            if quadrant.commanderCount > 0:
-                return potentialCoordinates
-
-        return cast(Coordinates, None)  # noqa
+        return randomCoordinates
 
     def findCommanderQuadrant(self, excludeCoordinates: Coordinates | None = None) -> Quadrant | None:
         """
@@ -174,18 +168,6 @@ class Galaxy(metaclass=SingletonV3):
             or gameSettings.noSuperCommanders is True
         ):
             self._gameState.syncRemainingResources()
-
-    def _starBaseLinearSearch(self) -> OptionalCoordinates:
-
-        self.logger.info(f'Starbase linear search initialized')
-        for y in range(GALAXY_ROWS):
-            quadrantRow = self.quadrants[y]
-            for x in range(GALAXY_COLUMNS):
-                quadrant: Quadrant = quadrantRow[x]
-                if quadrant.hasStarBase:
-                    return quadrant.coordinates
-
-        return None
 
     def _createGalaxy(self):
 
@@ -274,7 +256,7 @@ class Galaxy(metaclass=SingletonV3):
         Why clumping is used:
             - Concentrates enemies into multi-ship tactical battlegrounds,
               especially in Short games (length = 1 -> 9.0 - length = 8.0),
-              preventing tedious single-ship hide-and-seek across the 10x10 galaxy.
+              preventing tedious single-ship hide-and-seek across the 8x8 galaxy.
             - Enforces MAX_KLINGONS_PER_QUADRANT (9) so the hundreds digit in
               3-digit KBS sensor/chart codes never overflows into 4 digits.
         """

@@ -324,7 +324,7 @@ class Intelligence(metaclass=SingletonV3):
     def canKlingonMoveInQuadrant(self, playerType: PlayerType, commanderPresent: bool) -> bool:
         """
         Determines whether an ordinary Klingon vessel is permitted to reposition
-        within the current quadrant under canonical SST2K tactical rules (ai.c):
+        within the current quadrant under canonical SST2K tactical rules:
           * Novice, Fair, Good: Ordinary Klingons never move (only Commanders move).
           * Expert:             Ordinary Klingons move only when a Commander is present.
           * Emeritus:           All enemy vessels move.

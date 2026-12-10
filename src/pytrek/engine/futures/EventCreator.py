@@ -54,7 +54,7 @@ class EventCreator:
         self.logger.debug(f'{self._gameState.initialGameTime=}')
         elapsedStarDates: float       = self._intelligence.exponentialRandom(0.3 * self._gameState.initialGameTime)
         eventStarDate:    float       = self._gameState.starDate + elapsedStarDates
-        coordinates:      Coordinates = self._galaxy.getStarBaseCoordinates()
+        coordinates:      Coordinates | None = self._galaxy.getStarBaseCoordinates()
 
         futureEvent: FutureEvent = FutureEvent(type=FutureEventType.COMMANDER_ATTACKS_BASE, starDate=eventStarDate, quadrantCoordinates=coordinates)
 
