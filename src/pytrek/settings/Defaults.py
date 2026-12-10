@@ -15,3 +15,10 @@ DEFAULT_SST_BASE_TIME_FACTOR:          float = 7.0
 DEFAULT_COMMANDER_KLINGON_RATIO:       float = 0.0625
 DEFAULT_COMMANDER_RESOURCE_MULTIPLIER: int   = 4
 DEFAULT_LONE_COMMANDER_PROBABILITY:    float = 0.25
+
+# SST2K schedules supernovas with exponentialRandom(0.5 * intime).  Because
+# DEFAULT_GAME_LENGTH_FACTOR scales PyTrek's initialGameTime by 10x, the 0.5
+# multiplier still yields roughly 2-3 supernovas in a typical Short game.
+# Issue #148: this multiplier is now player-configurable; revisit the default
+# (e.g. 1.0 for less frequent supernovas) after playtesting.
+DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER: float = 0.5

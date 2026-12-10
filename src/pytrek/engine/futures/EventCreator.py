@@ -14,6 +14,7 @@ from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.Galaxy import Galaxy
+from pytrek.settings.GameSettings import GameSettings
 
 
 class EventCreator:
@@ -25,6 +26,7 @@ class EventCreator:
         self._intelligence: Intelligence = Intelligence()
         self._gameState:    GameState    = GameState()
         self._galaxy:       Galaxy       = Galaxy()
+        self._gameSettings: GameSettings = GameSettings()
 
         self._futureEventHandlers: FutureEventHandlers = FutureEventHandlers(messageConsole)
 
@@ -36,7 +38,7 @@ class EventCreator:
         ```
         """
 
-        elapsedStarDates:    float       = self._intelligence.exponentialRandom(0.5 * self._gameState.initialGameTime)
+        elapsedStarDates:    float       = self._intelligence.exponentialRandom(self._gameSettings.superNovaIntervalMultiplier * self._gameState.initialGameTime)
         eventStarDate:       float       = self._gameState.starDate + elapsedStarDates
         quadrantCoordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
 
