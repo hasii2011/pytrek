@@ -47,6 +47,10 @@ KLINGON_RANDOM_FACTOR:   float = 2.0
 KLINGON_SKILL_SCALE:     float = 0.1
 KLINGON_BASE_OFFSET:     float = 0.15
 
+# Inverts the 1..5 PlayerType skill scale (Novice=1 ... Emeritus=5) into a
+# 5..1 enemy firing interval multiplier (Emeritus=x1 fastest, Novice=x5 slowest).
+SKILL_SCALE_INVERSION_BASE: int = PlayerType.Emeritus.value + 1
+
 
 class Intelligence(metaclass=SingletonV3):
     """
@@ -282,26 +286,41 @@ class Intelligence(metaclass=SingletonV3):
     def computeKlingonFiringInterval(self) -> int:
         """
         Klingons fire at different intervals;  Randomly compute something between the
-        MIN_KLINGON_FIRING_INTERVAL and the MAX_KLINGON_FIRING_INTERVAL
+        MIN_KLINGON_FIRING_INTERVAL and the MAX_KLINGON_FIRING_INTERVAL, scaled
+        by the player's skill level (see _computeEnemyFiringSkillScale)
 
         Returns: A random time interval
         """
         minFiringInterval: int = self._gameSettings.minKlingonFiringInterval
         maxFiringInterval: int = self._gameSettings.maxKlingonFiringInterval
 
-        return randint(minFiringInterval, maxFiringInterval)
+        return randint(minFiringInterval, maxFiringInterval) * self._computeEnemyFiringSkillScale()
 
     def computeCommanderFiringInterval(self) -> int:
+        """
+        Commander firing interval;  Randomly computed between the
+        MIN_COMMANDER_FIRING_INTERVAL and MAX_COMMANDER_FIRING_INTERVAL,
+        scaled by the player's skill level
+
+        Returns: A random time interval
+        """
         minFiringInterval: int = self._gameSettings.minCommanderFiringInterval
         maxFiringInterval: int = self._gameSettings.maxCommanderFiringInterval
 
-        return randint(minFiringInterval, maxFiringInterval)
+        return randint(minFiringInterval, maxFiringInterval) * self._computeEnemyFiringSkillScale()
 
     def computeSuperCommanderFiringInterval(self) -> int:
+        """
+        Super Commander firing interval;  Randomly computed between the
+        MIN_SUPER_COMMANDER_FIRING_INTERVAL and MAX_SUPER_COMMANDER_FIRING_INTERVAL,
+        scaled by the player's skill level
+
+        Returns: A random time interval
+        """
         minFiringInterval: int = self._gameSettings.minSuperCommanderFiringInterval
         maxFiringInterval: int = self._gameSettings.maxSuperCommanderFiringInterval
 
-        return randint(minFiringInterval, maxFiringInterval)
+        return randint(minFiringInterval, maxFiringInterval) * self._computeEnemyFiringSkillScale()
 
     def computeSuperCommanderMoveInterval(self) -> int:
         minMoveInterval: int = self._gameSettings.minSuperCommanderMoveInterval
@@ -397,13 +416,14 @@ class Intelligence(metaclass=SingletonV3):
         Returns:  The namedtuple TractorBeamComputation
         """
         warpFactor: float = 6.0 + 2.0 * self.rand()
-        wSquared: float = warpFactor * warpFactor
-        power: float = 0.75 * energy
+        wSquared:   float = warpFactor * warpFactor
+        power:      float = 0.75 * energy
         if self._devices.getDevice(DeviceType.Shields).deviceStatus == DeviceStatus.Up:
             shieldFactor: float = 1.0
         else:
             shieldFactor = 0
-        distance: float = power / wSquared * warpFactor * (shieldFactor + 1)
+
+        distance:         float = power / wSquared * warpFactor * (shieldFactor + 1)
         requiredDistance: float = 1.4142 * self.rand()
         if requiredDistance < distance:
             distance = requiredDistance
@@ -481,3 +501,29 @@ class Intelligence(metaclass=SingletonV3):
         Returns:
         """
         return -average * log(1e-7 + self.rand())
+
+    def _computeEnemyFiringSkillScale(self) -> int:
+        """
+        Computes the multiplier applied to every enemy firing interval,
+        relative to the player's skill level.
+
+        Because PlayerType assigns smaller integers to easier levels
+        (Novice=1 ... Emeritus=5) while firing intervals are delays, the scale
+        must be inverted via SKILL_SCALE_INVERSION_BASE - playerType.value so
+        easier levels wait longer between shots and Emeritus fires unscaled (x1).
+
+        Each enemy in a quadrant fires on its own short
+        timer; without scaling, a full quadrant of six enemies produces a
+        near-continuous barrage.  Mirrors the skill-gating approach used for
+        enemy movement (issue #147):
+
+          * Novice(1)   => x5  (slowest enemy fire)
+          * Fair(2)     => x4
+          * Good(3)     => x3
+          * Expert(4)   => x2
+          * Emeritus(5) => x1  (fastest enemy fire)
+
+        Returns: An integer multiplier >= 1
+        """
+        playerType: PlayerType = self._gameSettings.playerType
+        return SKILL_SCALE_INVERSION_BASE - playerType.value

@@ -216,6 +216,11 @@ class TestGameSettings(ProjectTestBase):
         self.assertEqual(2.0,  gameSettings.phaserFactor,                    'Should be a float')
 
     def testFactors(self):
+        """
+        TODO:  This test relies on an unmodified .ini file.  Fix this to back up the
+        file; re-create it, then run the tests
+
+        """
         gameSettings: GameSettings = GameSettings()
         self.assertEqual(2.0,  gameSettings.starBaseExtender,                'Bad star base extender')
         self.assertEqual(15,   gameSettings.maxKlingonFiringInterval,        'Bad interval')

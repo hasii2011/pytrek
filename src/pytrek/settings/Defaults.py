@@ -21,4 +21,4 @@ DEFAULT_LONE_COMMANDER_PROBABILITY:    float = 0.25
 # multiplier still yields roughly 2-3 supernovas in a typical Short game.
 # Issue #148: this multiplier is now player-configurable; revisit the default
 # (e.g. 1.0 for less frequent supernovas) after playtesting.
-DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER: float = 0.5
+DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER: float = 1.0

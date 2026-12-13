@@ -334,10 +334,13 @@ class TestIntelligence(ProjectTestBase):
         minFiringInterval: int = self._gameSettings.minKlingonFiringInterval
         maxFiringInterval: int = self._gameSettings.maxKlingonFiringInterval
 
+        playerType: PlayerType = self._gameSettings.playerType
+        skillScale:      int   = 6 - playerType.value
+
         for x in range(0, 100):
             ans: int = self.smarty.computeKlingonFiringInterval()
-            self.assertGreaterEqual(ans, minFiringInterval, 'Cannot be below the min')
-            self.assertLessEqual(ans, maxFiringInterval, 'Cannot be above the  max')
+            self.assertGreaterEqual(ans, minFiringInterval * skillScale, 'Cannot be below the min')
+            self.assertLessEqual(ans, maxFiringInterval * skillScale, 'Cannot be above the  max')
             self.logger.debug(f'Random klingon firing interval: {ans}')
 
     def testComputeCommanderFiringInterval(self):
@@ -347,11 +350,14 @@ class TestIntelligence(ProjectTestBase):
 
         generatedFiringIntervals: List[int] = []
 
+        playerType: PlayerType = self._gameSettings.playerType
+        skillScale: int = 6 - playerType.value
+
         for x in range(0, 100):
             ans: int = self.smarty.computeCommanderFiringInterval()
             generatedFiringIntervals.append(ans)
-            self.assertGreaterEqual(ans, minFiringInterval, 'Cannot be below the min')
-            self.assertLessEqual(ans, maxFiringInterval, 'Cannot be above the  max')
+            self.assertGreaterEqual(ans, minFiringInterval * skillScale, 'Cannot be below the min')
+            self.assertLessEqual(ans, maxFiringInterval * skillScale, 'Cannot be above the  max')
 
         medianCount: int = self._toInt(median(generatedFiringIntervals))
         meanCount:   int = self._toInt(mean(generatedFiringIntervals))
@@ -364,11 +370,98 @@ class TestIntelligence(ProjectTestBase):
         )
         self.logger.info(statsStr)
 
-        expectedMinValue: int = self._gameSettings.minCommanderFiringInterval
-        expectedMaxValue: int = self._gameSettings.maxCommanderFiringInterval
+        expectedMinValue: int = self._gameSettings.minCommanderFiringInterval * skillScale
+        expectedMaxValue: int = self._gameSettings.maxCommanderFiringInterval * skillScale
 
         self.assertEqual(expectedMinValue, minValue, 'We are below the expected value')
         self.assertEqual(expectedMaxValue, maxValue, 'We are above the expected value')
+
+    def testEnemyFiringIntervalSkillScaling(self):
+        """
+        Issue #149 - enemies seem to fire too fast.
+
+        Firing intervals must be scaled by the player's skill level:
+        lower skill levels must produce (much) longer enemy firing intervals
+        than higher skill levels.
+        """
+
+        savePlayerType: PlayerType = self._gameSettings.playerType
+
+        try:
+            emeritusMaxKlingonInterval:   int = self._gameSettings.maxKlingonFiringInterval
+            emeritusMaxCommanderInterval: int = self._gameSettings.maxCommanderFiringInterval
+            emeritusMaxScInterval:        int = self._gameSettings.maxSuperCommanderFiringInterval
+
+            self._gameSettings.playerType = PlayerType.Novice
+
+            for x in range(0, 100):
+                klingonInterval   = self.smarty.computeKlingonFiringInterval()
+                commanderInterval = self.smarty.computeCommanderFiringInterval()
+                scInterval        = self.smarty.computeSuperCommanderFiringInterval()
+
+                # Novice => scale of 5; every interval is 5x the configured bounds
+                self.assertGreaterEqual(klingonInterval, self._gameSettings.minKlingonFiringInterval * 5)
+                self.assertLessEqual(klingonInterval, emeritusMaxKlingonInterval * 5)
+                self.assertGreaterEqual(commanderInterval, self._gameSettings.minCommanderFiringInterval * 5)
+                self.assertLessEqual(commanderInterval, emeritusMaxCommanderInterval * 5)
+                self.assertGreaterEqual(scInterval, self._gameSettings.minSuperCommanderFiringInterval * 5)
+                self.assertLessEqual(scInterval, emeritusMaxScInterval * 5)
+
+        finally:
+            self._gameSettings.playerType = savePlayerType
+
+    def testEmeritusFiringIntervalSkillScaling(self):
+
+        savePlayerType: PlayerType = self._gameSettings.playerType
+
+        try:
+            self._gameSettings.playerType = PlayerType.Emeritus
+            emeritusMaxKlingonInterval:   int = self._gameSettings.maxKlingonFiringInterval
+            emeritusMaxCommanderInterval: int = self._gameSettings.maxCommanderFiringInterval
+            emeritusMaxScInterval:        int = self._gameSettings.maxSuperCommanderFiringInterval
+
+            for x in range(0, 100):
+                klingonInterval:   int = self.smarty.computeKlingonFiringInterval()
+                commanderInterval: int = self.smarty.computeCommanderFiringInterval()
+                scInterval:        int = self.smarty.computeSuperCommanderFiringInterval()
+
+                # Emeritus => scale of 1; raw configured bounds, unscaled
+                self.assertGreaterEqual(klingonInterval, self._gameSettings.minKlingonFiringInterval)
+                self.assertLessEqual(klingonInterval, emeritusMaxKlingonInterval)
+                self.assertGreaterEqual(commanderInterval, self._gameSettings.minCommanderFiringInterval)
+                self.assertLessEqual(commanderInterval, emeritusMaxCommanderInterval)
+                self.assertGreaterEqual(scInterval, self._gameSettings.minSuperCommanderFiringInterval)
+                self.assertLessEqual(scInterval, emeritusMaxScInterval)
+
+        finally:
+            self._gameSettings.playerType = savePlayerType
+
+    def testNoviceMinimumFiringIntervalSkillScaling(self):
+
+        savePlayerType: PlayerType = self._gameSettings.playerType
+
+        try:
+            # A Novice's minimum firing interval must be at least as long as an
+            # Emeritus' maximum; enemies must fire strictly less often at lower
+            # skill levels.
+            self._gameSettings.playerType = PlayerType.Novice
+
+            emeritusMaxKlingonInterval:   int = self._gameSettings.maxKlingonFiringInterval
+            emeritusMaxCommanderInterval: int = self._gameSettings.maxCommanderFiringInterval
+            emeritusMaxScInterval:        int = self._gameSettings.maxSuperCommanderFiringInterval
+
+            self.assertGreaterEqual(
+                self.smarty.computeKlingonFiringInterval(), emeritusMaxKlingonInterval
+            )
+            self.assertGreaterEqual(
+                self.smarty.computeCommanderFiringInterval(), emeritusMaxCommanderInterval
+            )
+            self.assertGreaterEqual(
+                self.smarty.computeSuperCommanderFiringInterval(), emeritusMaxScInterval
+            )
+
+        finally:
+            self._gameSettings.playerType = savePlayerType
 
     def testComputeSuperCommanderMoveInterval(self):
 

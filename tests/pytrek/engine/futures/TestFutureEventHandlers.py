@@ -121,9 +121,11 @@ class TestFutureEventHandlers(ProjectTestBase):
         """
         Destroy all the StarBases and then try one more time
         """
+
         self.logger.debug(f'Before starbase count: {self._gameState.starBaseCount}')
-        quadrant:    Quadrant    = self._getATestEventQuadrant()
-        coordinates: Coordinates = quadrant.coordinates
+        quadrant:    Quadrant           = self._getATestEventQuadrant()
+        coordinates: Coordinates | None = quadrant.coordinates
+
         self.logger.debug(f'After starbase count: {self._gameState.starBaseCount}')
 
         fEvent:   FutureEvent = FutureEvent()
