@@ -5,49 +5,60 @@ from typing import NewType
 from logging import Logger
 from logging import getLogger
 
+from collections import deque
+from itertools import islice
 from dataclasses import dataclass
 
+from arcade import Text
 from arcade.color import RED
 from arcade.color import WHITE
-
-from arcade import Text
+from arcade.color import YELLOW
 from arcade.types import Color
 
 from pytrek.Constants import COMMAND_SECTION_HEIGHT
 from pytrek.Constants import CONSOLE_SECTION_HEIGHT
 from pytrek.Constants import FIXED_WIDTH_FONT_NAME
 
-from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 from pytrek.gui.BaseSection import BaseSection
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 
 
 @dataclass
 class MessageLine:
-    message: str = ''
+    message:   str   = ''
     textColor: Color = WHITE
 
 
-MessageLines = NewType('MessageLines', List[MessageLine])
+MessageLines = NewType('MessageLines', deque[MessageLine])
+TextObjects  = NewType('TextObjects',  List[Text])
 
-TextObjects = NewType('TextObjects', List[Text])
+MAX_VISIBLE_LINES:         int = 13
+MAX_HISTORY_LINES:         int = 1000
+CONSOLE_FONT_SIZE:         int = 10
+BETWEEN_LINE_MARGIN:       int = 3
+EXTRA_FIRST_LINE_Y_OFFSET: int = 5
+FIRST_LINE_Y:              int = (CONSOLE_SECTION_HEIGHT + COMMAND_SECTION_HEIGHT) - CONSOLE_FONT_SIZE - BETWEEN_LINE_MARGIN - EXTRA_FIRST_LINE_Y_OFFSET
+X_FIXED:                   int = 5
+Y_DECREMENT:               int = CONSOLE_FONT_SIZE + BETWEEN_LINE_MARGIN
+SCROLL_HINT_RIGHT_MARGIN:  int = 12
 
 
 class MessageConsoleSection(BaseSection):
     """
-    This section caches the messages in a buffer.  It uses a set of prebuilt
-    text object to display them
+    Caches game messages in a bounded history buffer and renders a sliding
+    13-line viewport using pre-allocated arcade.Text objects.
+    Supports mouse-wheel scrolling through history and clicking to jump back
+    to the latest messages.
+
+    Rationale for deque usage
+        * Automatic size cap: Passing maxlen=1000 automatically discards the oldest message
+        when a new one is appended — no manual if len(...) >= MAX_HISTORY_LINES: pop(0) logic needed.
+        * O(1) eviction instead of O(n): list.pop(0) shifts all 1,000 elements in memory on
+        every new message once full, whereas deque drops from the front in constant O(1) time.
+        * Works cleanly with islice: _getVisibleLines() can slice the 13 visible items directly
+        without copying or shifting the underlying buffer.
+
     """
-
-    MAX_LINES:                 int = 13
-
-    CONSOLE_FONT_SIZE:         int = 10
-    BETWEEN_LINE_MARGIN:       int = 3
-    EXTRA_FIRST_LINE_Y_OFFSET: int = 5
-    FIRST_LINE_Y:              int = (CONSOLE_SECTION_HEIGHT + COMMAND_SECTION_HEIGHT) - CONSOLE_FONT_SIZE - BETWEEN_LINE_MARGIN - EXTRA_FIRST_LINE_Y_OFFSET
-    X_FIXED:                   int = 5
-    Y_DECREMENT:               int = CONSOLE_FONT_SIZE + BETWEEN_LINE_MARGIN
-
-    CONSOLE_TEXT_COLOR = WHITE
 
     def __init__(self, left: int, bottom: int, width: int, height: int, **kwargs):
 
@@ -55,68 +66,129 @@ class MessageConsoleSection(BaseSection):
 
         super().__init__(left=left, bottom=bottom, width=width, height=height, **kwargs)
 
-        self._statusLines: MessageLines = MessageLines([])
+        self._statusLines:  MessageLines = MessageLines(deque(maxlen=MAX_HISTORY_LINES))
+        self._scrollOffset: int          = 0
+        self._textObjects:  TextObjects  = self._preCreateTextObjects()
 
-        self._textObjects: TextObjects = self._preCreateTextObjects()
-
-        # runningY: int = MessageConsoleSection.FIRST_LINE_Y
-        # for _ in range(MessageConsoleSection.MAX_LINES):
-        #     textObj = Text(
-        #         text='',
-        #         x=MessageConsoleSection.X_FIXED,
-        #         y=runningY,
-        #         color=WHITE,
-        #         font_size=MessageConsoleSection.CONSOLE_FONT_SIZE,
-        #         font_name=FIXED_WIDTH_FONT_NAME
-        #     )
-        #     self._textObjects.append(textObj)
-        #     runningY -= MessageConsoleSection.Y_DECREMENT
+        self._scrollHint:   Text         = Text(
+            text='',
+            x=self.right - SCROLL_HINT_RIGHT_MARGIN,
+            y=FIRST_LINE_Y,
+            color=YELLOW,
+            font_size=CONSOLE_FONT_SIZE,
+            font_name=FIXED_WIDTH_FONT_NAME,
+            anchor_x='right'
+        )
 
     def displayMessage(self, message: str, messageType: ConsoleMessageType = ConsoleMessageType.Normal):
         """
-        Simply adds the new message to the message buffer
+        Appends a new message to the history buffer. When scrolled up in history,
+        advances _scrollOffset so the visible viewport stays on the same lines.
 
         Args:
-            message:  New message to display
+            message:     New message to display
             messageType: How to display the message
         """
-        if len(self._statusLines) == MessageConsoleSection.MAX_LINES:
-            self._statusLines.pop(0)
-
         msgLine: MessageLine = MessageLine(message=message)
         if messageType == ConsoleMessageType.Warning:
             msgLine.textColor = RED
 
         self._statusLines.append(msgLine)
 
+        if self._scrollOffset > 0:
+            self._scrollOffset = min(self._scrollOffset + 1, self._maxScrollOffset())
+
     def on_draw(self):
         """
-        Simply apply the current messages to the prebuilt text objects
+        Renders the currently visible slice of messages into the prebuilt Text slots.
         """
+        visibleLines: List[MessageLine] = self._getVisibleLines()
 
-        for index, msg in enumerate(self._statusLines):
-            textObj = self._textObjects[index]
-            textObj.text = msg.message
-            textObj.color = msg.textColor
-            textObj.draw()
+        for index, textObj in enumerate(self._textObjects):
+            if index < len(visibleLines):
+                msg: MessageLine = visibleLines[index]
+                textObj.text  = msg.message
+                textObj.color = msg.textColor
+                textObj.draw()
+            else:
+                textObj.text = ''
+
+        if self._scrollOffset > 0:
+            self._scrollHint.text = f'^ +{self._scrollOffset} (click for latest)'
+            self._scrollHint.draw()
 
         self.drawDebug()
+
+    def on_mouse_scroll(self, x: int, y: int, scroll_x: int, scroll_y: int):
+        if scroll_y != 0:
+            step: int = round(scroll_y)
+            if step == 0:
+                if scroll_y > 0:
+                    step = 1
+                else:
+                    step = -1
+            self._scrollBy(deltaLines=step)
+
+    def on_mouse_press(self, x: int, y: int, button: int, modifiers: int):
+        if self._scrollOffset > 0:
+            self._scrollToBottom()
+
+    def _scrollBy(self, deltaLines: int):
+        """
+        Adjusts the scroll offset by deltaLines (positive = older, negative = newer),
+        clamped to [0, _maxScrollOffset()].
+
+        Args:
+            deltaLines: Number of lines to scroll
+        """
+        newOffset: int = self._scrollOffset + deltaLines
+        if newOffset < 0:
+            newOffset = 0
+        maxOffset: int = self._maxScrollOffset()
+        if newOffset > maxOffset:
+            newOffset = maxOffset
+        self._scrollOffset = newOffset
+
+    def _scrollToBottom(self):
+        """
+        Resets the viewport to the newest messages.
+        """
+        self._scrollOffset = 0
+
+    def _maxScrollOffset(self) -> int:
+        maxOffset: int = len(self._statusLines) - MAX_VISIBLE_LINES
+        if maxOffset < 0:
+            return 0
+        return maxOffset
+
+    def _getVisibleLines(self) -> List[MessageLine]:
+
+        totalLines: int = len(self._statusLines)
+        endIndex:   int = totalLines - self._scrollOffset
+        if endIndex < 0:
+            endIndex = 0
+        startIndex: int = endIndex - MAX_VISIBLE_LINES
+        if startIndex < 0:
+            startIndex = 0
+
+        #  slice an iterator without converting it into a list
+        return list(islice(self._statusLines, startIndex, endIndex))
 
     def _preCreateTextObjects(self) -> TextObjects:
 
         textObjects: TextObjects = TextObjects([])
-        runningY:   int          = MessageConsoleSection.FIRST_LINE_Y
+        runningY:    int         = FIRST_LINE_Y
 
-        for _ in range(MessageConsoleSection.MAX_LINES):
-            textObj = Text(
+        for _ in range(MAX_VISIBLE_LINES):
+            textObj: Text = Text(
                 text='',
-                x=MessageConsoleSection.X_FIXED,
+                x=X_FIXED,
                 y=runningY,
                 color=WHITE,
-                font_size=MessageConsoleSection.CONSOLE_FONT_SIZE,
+                font_size=CONSOLE_FONT_SIZE,
                 font_name=FIXED_WIDTH_FONT_NAME
             )
             textObjects.append(textObj)
-            runningY -= MessageConsoleSection.Y_DECREMENT
+            runningY -= Y_DECREMENT
 
         return textObjects
