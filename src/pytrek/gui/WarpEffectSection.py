@@ -1,12 +1,11 @@
 
 from typing import Tuple
-from typing import cast
+from typing import Optional
 
 from logging import Logger
 from logging import getLogger
 
-# noinspection PyPackageRequirements
-import pyglet.media as media
+from pyglet.media import Player
 
 from arcade import color
 from arcade import Text
@@ -28,12 +27,13 @@ from pytrek.gui.UITypes import TextureList
 
 from pytrek.gui.BaseSection import BaseSection
 
-PARTICLE_SPEED_FAST:       float = 1.0
-DEFAULT_EMIT_INTERVAL:     float = 0.003
-DEFAULT_EMIT_DURATION:     float = 1.5
-DEFAULT_SCALE:             float = 1.0
-DEFAULT_PARTICLE_LIFETIME_MIN: float = 3.0
-DEFAULT_PARTICLE_LIFETIME_MAX: float = 4.0
+PARTICLE_SPEED_FAST:           float = 2.0
+DEFAULT_EMIT_INTERVAL:         float = 0.003
+DEFAULT_EMIT_DURATION:         float = 0.8
+DEFAULT_SCALE:                 float = 1.0
+DEFAULT_PARTICLE_LIFETIME_MIN: float = 1.5
+DEFAULT_PARTICLE_LIFETIME_MAX: float = 2.1
+WARP_SOUND_SPEED:              float = 2.5
 
 DEFAULT_ALPHA: int = 32
 
@@ -80,8 +80,8 @@ class WarpEffectSection(BaseSection):
             color=color.PALE_GOLD,
         )
 
-        self._emitter: Emitter      = cast(Emitter, None)           # noqa
-        self._media:   media.Player = cast(media.Player, None)      # noqa
+        self._emitter: Optional[Emitter] = None
+        self._media:   Optional[Player]  = None
 
         self._playing: bool = False
 
@@ -93,9 +93,13 @@ class WarpEffectSection(BaseSection):
         """
         self._emitter = self._createWarpEffectEmitter()
         self._playing = False
+        self._media   = None
 
     def isEffectComplete(self) -> bool:
-        return self._emitter.can_reap()
+        complete: bool = True
+        if self._emitter:
+            complete = self._emitter.can_reap()
+        return complete
 
     def on_draw(self):
         """
@@ -103,19 +107,25 @@ class WarpEffectSection(BaseSection):
         """
         dimBackgroundForView(windowWidth=self.window.width, windowHeight=self.window.height)
 
-        self._emitter.draw()
-        if not self.isEffectComplete():
-            self._warpingText.text = f'Warping: {self._emitter.get_count()}'
-            self._warpingText.draw()
+        if self._emitter:
+            self._emitter.draw()
+            if not self.isEffectComplete():
+                self._warpingText.text = f'Warping: {self._emitter.get_count()}'
+                self._warpingText.draw()
         self.drawDebug()
 
     def on_update(self, delta_time: float):
         """
         """
-        self._emitter.update()
-        if not self._playing:
-            self._media = self._soundMachine.playSound(SoundType.Warp)
-            self._playing = True
+        if self._emitter:
+            self._emitter.update()
+            if not self._playing:
+                self._media = self._soundMachine.playSound(SoundType.Warp, speed=WARP_SOUND_SPEED)
+                self._playing = True
+            if self._emitter.can_reap():
+                if self._media:
+                    self._soundMachine.stopSound(self._media)
+                    self._media = None
 
     def _createWarpEffectEmitter(self) -> Emitter:
         """

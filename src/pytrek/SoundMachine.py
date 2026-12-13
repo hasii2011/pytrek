@@ -9,7 +9,10 @@ from enum import Enum
 
 from codeallybasic.SingletonV3 import SingletonV3
 
+from pyglet.media import Player
+
 from arcade import Sound
+from arcade import stop_sound
 
 from pytrek.LocateResources import LocateResources
 
@@ -46,8 +49,7 @@ SoundDictionary = NewType('SoundDictionary', Dict[SoundType, Sound])
 
 class SoundMachine(metaclass=SingletonV3):
 
-    # noinspection PyUnusedLocal
-    def __init__(self, *args, **kwargs):
+    def __init__(self):
 
         self.logger: Logger = getLogger(__name__)
 
@@ -118,12 +120,23 @@ class SoundMachine(metaclass=SingletonV3):
 
         return sound
 
-    def playSound(self, soundType: SoundType):
+    def playSound(self, soundType: SoundType, speed: float = 1.0) -> Player:
         """
 
         Args:
-            soundType:  What we want to here
+            soundType:  What we want to hear
+            speed:      Playback speed multiplier (default 1.0)
         """
         soundToPlay: Sound = self._sounds[soundType]
 
-        soundToPlay.play(self._gameSettings.soundVolume.value)
+        player: Player = soundToPlay.play(self._gameSettings.soundVolume.value, speed=speed)
+        return player
+
+    def stopSound(self, player: Player):
+        """
+        Stop a currently playing sound player
+
+        Args:
+            player: The pyglet media Player returned by playSound
+        """
+        stop_sound(player)

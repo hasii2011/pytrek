@@ -46,6 +46,7 @@ from pytrek.model.Sector import Sector
 from pytrek.model.SectorType import SectorType
 
 ImpulseCompleteCallback = Callable[[Quadrant], None]
+WARP_EFFECT_CHECK_INTERVAL: float = 0.1
 
 
 class EnterpriseMediator(MissesMediator):
@@ -169,7 +170,7 @@ class EnterpriseMediator(MissesMediator):
         self._warpEffectSection.setup()
         self._warpEffectSection.enabled = True
 
-        schedule(function_pointer=self._checkEffectComplete, interval=1.0)
+        schedule(function_pointer=self._checkEffectComplete, interval=WARP_EFFECT_CHECK_INTERVAL)
         # schedule(function_pointer=self._checkEffectComplete, interval=1.0)
 
     def doImpulseMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, targetCoordinates: Coordinates):
@@ -236,7 +237,7 @@ class EnterpriseMediator(MissesMediator):
         self._warpEffectSection.setup()
         self._warpEffectSection.enabled = True
 
-        schedule(function_pointer=self._checkEffectComplete, interval=1.0)
+        schedule(function_pointer=self._checkEffectComplete, interval=WARP_EFFECT_CHECK_INTERVAL)
 
     def _doBlockedImpulseMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, results: LineOfSightResponse):
         """
