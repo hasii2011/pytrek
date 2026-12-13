@@ -76,15 +76,10 @@ class GalaxyMediator(metaclass=SingletonV3):
 
             if self._intelligence.areWarpEngineAreDamaged(warpFactor=warpFactor, distance=travelDistance) is True:
                 self._damageTheEngines()
-                damagedTravelDistance:  float       = self._intelligence.randomFloat() * travelDistance
-                direction:              float       = self._computer.computeGameTravelDirection(startCoordinates=currentCoordinates, endCoordinates=destinationCoordinates)
-                #
-                scaledDistance:         float       = travelDistance / Computer.SCALE_DOWN_FACTOR
+                damagedTravelDistance: float = self._intelligence.randomFloat() * travelDistance
+                direction:             float = self._computer.computeGameTravelDirection(startCoordinates=currentCoordinates, endCoordinates=destinationCoordinates)
                 # .computeDestinationCoordinates is regular math so used 'normal' x, y
-                finalDestinationCoordinates = self._computer.computeDestinationCoordinates(startCoordinates=currentCoordinates, angle=direction, distance=scaledDistance)
-                #
-                # Make adjustments so regular code works
-                #
+                finalDestinationCoordinates = self._computer.computeDestinationCoordinates(startCoordinates=currentCoordinates, angle=direction, distance=damagedTravelDistance)
                 travelDistance = damagedTravelDistance
 
         energyConsumed: float = self._gameEngine.computeEnergyForWarpTravel(travelDistance=travelDistance, warpFactor=warpFactor)

@@ -35,7 +35,7 @@ class TestComputer(ProjectTestBase):
     SMALL_QUADRANT_DISTANCE: float = 0.60
 
     MIN_GALACTIC_DISTANCE: float = 0.0
-    MAX_GALACTIC_DISTANCE: float = 70.0
+    MAX_GALACTIC_DISTANCE: float = 7.0
 
     @classmethod
     def setUpClass(cls):
@@ -85,9 +85,9 @@ class TestComputer(ProjectTestBase):
 
         radianDirection: float = self.smarty.computeGameTravelDirection(startCoordinates=startCoordinates, endCoordinates=endCoordinates)
 
-        degreeDirection = degrees(radianDirection)
+        degreeDirection: float = degrees(radianDirection)
 
-        self.assertAlmostEqual(-257.83, degreeDirection, 2, 'Incorrect left to right direction')
+        self.assertAlmostEqual(-257.83, degreeDirection, delta=0.01, msg='Incorrect left to right direction')
 
     def testComputeDestinationCoordinates(self):
 
@@ -189,8 +189,8 @@ class TestComputer(ProjectTestBase):
 
     def testComputeGalacticDistanceWestToEast(self):
         """
-        Not going to retest distance computations between inter-quadrant and galactic travel
-        as galactic is just 10 times more expensive
+        Not going to retest all distance computations between inter-quadrant and galactic travel
+        as galactic distance uses 1.0 per quadrant vs 0.1 per sector
         """
 
         startQuadrantCoordinates = Coordinates(MAX_QUADRANT_X_COORDINATE, floor(MAX_QUADRANT_Y_COORDINATE // 2))
@@ -198,10 +198,11 @@ class TestComputer(ProjectTestBase):
 
         self.logger.info(f"West to East quadrant coordinates {startQuadrantCoordinates}, {endQuadrantCoordinates}")
 
-        distance = self.smarty.computeGalacticDistance(startQuadrantCoordinates=startQuadrantCoordinates, endQuadrantCoordinates=endQuadrantCoordinates)
+        distance: float = self.smarty.computeGalacticDistance(startQuadrantCoordinates=startQuadrantCoordinates, endQuadrantCoordinates=endQuadrantCoordinates)
         self.logger.info(f"Galactic West/East distance is: {distance}")
 
-        self.assertGreater(distance, TestComputer.MIN_GALACTIC_DISTANCE, "East/West calculation failed less than zero")
+        # self.assertGreater(distance, TestComputer.MIN_GALACTIC_DISTANCE, "East/West calculation failed less than zero")
+        self.assertTrue(distance > TestComputer.MIN_GALACTIC_DISTANCE, "East/West calculation failed less than zero")
         self.assertEqual(distance,   TestComputer.MAX_GALACTIC_DISTANCE, "Incorrect West/East distance")
 
     def testComputeGalacticDistanceModerateUp(self):
@@ -212,7 +213,7 @@ class TestComputer(ProjectTestBase):
         distance       = self.smarty.computeGalacticDistance(startQuadrantCoordinates=startCoordinates, endQuadrantCoordinates=endCoordinates)
         # sectorDistance = self.smarty.computeQuadrantDistance(startSector=startCoordinates, endSector=endCoordinates)
 
-        self.assertEqual(distance, 50.0, "Incorrect West/East distance")
+        self.assertEqual(distance, 5.0, "Incorrect West/East distance")
 
     def testValueStringEmptyQuadrant(self):
 

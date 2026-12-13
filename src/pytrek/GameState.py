@@ -96,8 +96,6 @@ class GameState(metaclass=SingletonV3):
         # Canonical SST2K Federation resource pool:
         #   initial_klingons = inkling + incom + inscom
         #   remres = (initial_klingons + 4 * incom) * intime
-        # Note: _remainingGameTime already uses PyTrek's 10x gameLengthFactor (70.0)
-        # to match Computer.GALACTIC_TRAVEL_FACTOR = 10.0.
         self._remainingResources: float = self.computeEnemyResourceDrain() * self._remainingGameTime
 
         self._shipCondition:             ShipCondition = ShipCondition.Green

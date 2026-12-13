@@ -34,9 +34,9 @@ from tests.ProjectTestBase import ProjectTestBase
 ComputeCallBack = Callable[[PlayerType], float]
 
 
-EXPECTED_SHORT_GAME_LENGTH:  float = 70.0
-EXPECTED_MEDIUM_GAME_LENGTH: float = 140.0
-EXPECTED_LONG_GAME_LENGTH:   float = 280.0
+EXPECTED_SHORT_GAME_LENGTH:  float = 7.0
+EXPECTED_MEDIUM_GAME_LENGTH: float = 14.0
+EXPECTED_LONG_GAME_LENGTH:   float = 28.0
 
 
 class TestIntelligence(ProjectTestBase):
@@ -665,7 +665,7 @@ class TestIntelligence(ProjectTestBase):
         )
         self.logger.info(statsStr)
 
-        ans: bool = (medianStatistic > 7.0) and (medianStatistic < 45.0)
+        ans: bool = (medianStatistic > 0.7) and (medianStatistic < 4.5)
         self.assertTrue(ans, f'We are not in range: {medianStatistic=}')
 
     def testComputeBaseDestroyedInterval(self):

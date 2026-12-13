@@ -117,11 +117,8 @@ class Intelligence(metaclass=SingletonV3):
         Computes the initial stardate allotment for the mission.
 
         Note:
-            Canonical SST2K sets intime = 7.0 * game.length (7, 14, 28 stardates).
-            Because Computer.GALACTIC_TRAVEL_FACTOR = 10.0 scales inter-quadrant
-            warp distances (and thus warp travel time) by 10x in PyTrek, the
-            default gameLengthFactor is 70.0 (yielding 70, 140, 280 initial
-            stardates) to preserve SST2K's travel-to-time proportions.
+            Canonical SST2K sets intime = 7.0 * game.length (7, 14, 28 stardates),
+            matching Computer.GALACTIC_TRAVEL_FACTOR = 1.0 (1.0 per quadrant).
         """
         if self.logger.level == DEBUG:
             msg: str = (

@@ -46,9 +46,7 @@ class Computer(metaclass=SingletonV3):
     This unrelated to the game 'computer'
     """
     QUADRANT_TRAVEL_FACTOR: float = 0.1
-    GALACTIC_TRAVEL_FACTOR: float = 10.0
-
-    SCALE_DOWN_FACTOR:      float = 100     # Convert Galactic distance back to nominal values
+    GALACTIC_TRAVEL_FACTOR: float = 1.0
 
     def __init__(self):
         self.logger:        Logger       = getLogger(__name__)
