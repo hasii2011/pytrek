@@ -54,7 +54,7 @@ SECTION_POWER: ValueDescriptions = ValueDescriptions(
         KeyName('defaultWarpFactor'):    ValueDescription(defaultValue='5',    deserializer=SecureConversions.secureInteger),
         KeyName('phaserFactor'):            ValueDescription(defaultValue='2.0',  deserializer=SecureConversions.secureFloat),
         KeyName('lowEnergyThresholdRatio'): ValueDescription(defaultValue='0.15', deserializer=SecureConversions.secureFloat),
-        KeyName('lowTimeThreshold'):        ValueDescription(defaultValue='10.0', deserializer=SecureConversions.secureFloat),
+        KeyName('lowTimeThresholdRatio'):   ValueDescription(defaultValue='0.25', deserializer=SecureConversions.secureFloat),
     }
 )
 

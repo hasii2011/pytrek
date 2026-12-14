@@ -203,7 +203,7 @@ class TestGameSettings(ProjectTestBase):
         self.assertEqual(5000, gameSettings.initialEnergyLevel,              'Initial Energy default must have changed')
         self.assertEqual(2.0,  gameSettings.phaserFactor,                    'Should be a float')
         self.assertEqual(0.15, gameSettings.lowEnergyThresholdRatio,         'Low energy threshold ratio default must be 0.15')
-        self.assertEqual(10.0, gameSettings.lowTimeThreshold,                'Low time threshold default must be 10.0')
+        self.assertEqual(0.25, gameSettings.lowTimeThresholdRatio,           'Low time threshold ratio default must be 0.25')
 
     def testFactors(self):
         """

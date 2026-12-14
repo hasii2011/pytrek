@@ -36,7 +36,7 @@ class GameSettings(DynamicConfiguration, metaclass=SingletonV3):
     defaultWarpFactor:                        int
     phaserFactor:                             float
     lowEnergyThresholdRatio:                  float
-    lowTimeThreshold:                         float
+    lowTimeThresholdRatio:                    float
     playerType:                               PlayerType
     gameType:                                 GameType
     soundVolume:                              SoundVolume

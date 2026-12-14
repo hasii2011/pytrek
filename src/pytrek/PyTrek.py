@@ -1,10 +1,15 @@
 
 from typing import Any
+from typing import List
 
 from logging import Logger
 from logging import getLogger
 
+from sys import modules as sysModules
 from sys import platform
+from types import ModuleType
+from subprocess import SubprocessError
+from subprocess import check_output
 
 # noinspection PyPackageRequirements
 from PIL import ImageFont
@@ -20,6 +25,43 @@ TODO: Remove once upstream pyglet enables osx_alt_loop for all Apple Silicon Mac
 from pyglet import options as pygletOptions
 
 pygletOptions.osx_alt_loop = True
+
+
+def _isMacOSVM() -> bool:
+    isVM: bool = False
+    if platform == 'darwin':
+        try:
+            hwModel: str = check_output(['sysctl', '-n', 'hw.model'], text=True).strip()
+            isVM = hwModel.startswith('VirtualMac')
+        except (OSError, SubprocessError):
+            isVM = False
+    return isVM
+
+
+def _stubMacOSDarwinHID():
+    """
+    Prevent pyglet's macOS HIDManager from calling IOKit IOHIDManagerCopyDevices
+    at import time, which crashes with SIGSEGV in CoreFoundation!CFSetGetCount on
+    macOS VMs (VirtualMac2,1) when IOKit returns a NULL CFSetRef.
+    """
+    if _isMacOSVM() and 'pyglet.input.macos.darwin_hid' not in sysModules:
+        class _StubDarwinControllerManager:
+            def __init__(self, _display: Any = None):
+                pass
+
+            def get_controllers(self) -> List[Any]:
+                return []
+
+        stubModule: Any = ModuleType('pyglet.input.macos.darwin_hid')
+        stubModule.get_devices             = lambda display=None: []
+        stubModule.get_joysticks           = lambda display=None: []
+        stubModule.get_apple_remote        = lambda display=None: None
+        stubModule.get_controllers         = lambda display=None: []
+        stubModule.DarwinControllerManager = _StubDarwinControllerManager
+        sysModules['pyglet.input.macos.darwin_hid'] = stubModule
+
+
+_stubMacOSDarwinHID()
 
 from arcade import View
 from arcade import Window
@@ -262,12 +304,12 @@ class PyTrek(View):
             self._lowEnergyWarned = False
 
     def _checkLowTimeWarning(self):
-        lowTimeThreshold: float = self._gameSettings.lowTimeThreshold
+        lowTimeThreshold: float = self._gameState.initialGameTime * self._gameSettings.lowTimeThresholdRatio
         remainingTime:    float = self._gameState.remainingGameTime
         if 0.0 < remainingTime < lowTimeThreshold:
             if self._lowTimeWarned is False:
                 self.messageConsoleSection.displayMessage(
-                    message=f'Lt. Uhura - `Captain, Federation resources are running low! Less than {lowTimeThreshold:.0f} stardates remaining.`',
+                    message=f'Lt. Uhura - `Captain, Federation resources are running low! Less than {lowTimeThreshold:.1f} stardates remaining.`',
                     messageType=ConsoleMessageType.Warning,
                 )
                 self._lowTimeWarned = True
