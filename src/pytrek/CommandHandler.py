@@ -136,11 +136,11 @@ class CommandHandler:
         else:
             assert parsedCommand.manualMove is False, 'Cannot assume it is automatic'
             #
-            # It is automatic;  Are we warping or just impulse within quadrant
+            # It is automatic;  Are we warping within the quadrant or to another quadrant
             #
             moveData: AutomaticMoveData = parsedCommand.automaticMoveData
             if moveData.sectorMove:
-                self._enterpriseMediator.doImpulseMove(
+                self._enterpriseMediator.doInQuadrantWarpMove(
                     quadrant=quadrant,
                     enterpriseCoordinates=self._gameState.currentSectorCoordinates,
                     targetCoordinates=moveData.sectorCoordinates

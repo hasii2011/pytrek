@@ -72,21 +72,15 @@ class GalaxyMediator(metaclass=SingletonV3):
             #
             # See if we damaged our engines
             #
-            # noinspection PySimplifyBooleanCheck
-
             if self._intelligence.areWarpEngineAreDamaged(warpFactor=warpFactor, distance=travelDistance) is True:
                 self._damageTheEngines()
                 damagedTravelDistance: float = self._intelligence.randomFloat() * travelDistance
                 direction:             float = self._computer.computeGameTravelDirection(startCoordinates=currentCoordinates, endCoordinates=destinationCoordinates)
-                # .computeDestinationCoordinates is regular math so used 'normal' x, y
+
                 finalDestinationCoordinates = self._computer.computeDestinationCoordinates(startCoordinates=currentCoordinates, angle=direction, distance=damagedTravelDistance)
                 travelDistance = damagedTravelDistance
 
-        energyConsumed: float = self._gameEngine.computeEnergyForWarpTravel(travelDistance=travelDistance, warpFactor=warpFactor)
-        self._gameState.energy -= energyConsumed
-        self._gameEngine.updateTimeAfterWarpTravel(travelDistance=travelDistance, warpFactor=warpFactor)
-
-        self.logger.info(f'After warp travel consumed energy: {energyConsumed:.2f}')
+        self._gameEngine.consumeWarpResources(travelDistance=travelDistance, warpFactor=warpFactor)
 
         currentQuadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=currentCoordinates)
 

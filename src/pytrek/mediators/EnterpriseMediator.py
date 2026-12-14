@@ -143,9 +143,9 @@ class EnterpriseMediator(MissesMediator):
 
             results: LineOfSightResponse = self._doWeHaveLineOfSight(quadrant=quadrant, startingPoint=startingPoint, endPoint=endPoint)
             if results.answer is True:
-                self.doImpulseMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
+                self.doInQuadrantWarpMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
             else:
-                self._doBlockedImpulseMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, results=results)
+                self._doBlockedInQuadrantMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, results=results)
 
         # StarTrekScreen.quitIfTimeExpired()
         # self._dockIfAdjacentToStarBase()
@@ -182,13 +182,30 @@ class EnterpriseMediator(MissesMediator):
             enterpriseCoordinates:  Then enterprise sector coordinates
             targetCoordinates:      Where the player indicated we were moving
         """
+        self._prepareInQuadrantMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
+        self._gameEngine.impulse(newCoordinates=targetCoordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
+        self._finishInQuadrantMove(quadrant=quadrant)
 
+    def doInQuadrantWarpMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, targetCoordinates: Coordinates):
+        """
+        Handle an intra-quadrant warp move when not blocked by obstacles.
+
+        Args:
+            quadrant:               The current quadrant
+            enterpriseCoordinates:  The enterprise sector coordinates
+            targetCoordinates:      Where the player indicated we were moving
+        """
+        self._prepareInQuadrantMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
+        self._gameEngine.inQuadrantWarp(newCoordinates=targetCoordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
+        self._finishInQuadrantMove(quadrant=quadrant)
+
+    def _prepareInQuadrantMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, targetCoordinates: Coordinates):
         self.__updateQuadrant(quadrant=quadrant, currentCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
         quadrant.enterprise.destinationPoint = GamePiece.gamePositionToScreenPosition(gameCoordinates=targetCoordinates)
         quadrant.enterpriseCoordinates = targetCoordinates
         quadrant.enterprise.inMotion   = True
 
-        self._gameEngine.impulse(newCoordinates=targetCoordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
+    def _finishInQuadrantMove(self, quadrant: Quadrant):
         self._soundMachine.playSound(SoundType.Impulse)
         if quadrant.klingonCount > 0 or quadrant.commanderCount > 0 or quadrant.superCommanderCount > 0:
             self._gameState.shipCondition = ShipCondition.Red
@@ -218,7 +235,7 @@ class EnterpriseMediator(MissesMediator):
             if results.answer is True:
                 self.doImpulseMove(quadrant=quadrant, enterpriseCoordinates=enterpriseSectorCoordinates, targetCoordinates=targetSector)
             else:
-                self._doBlockedImpulseMove(quadrant=quadrant, enterpriseCoordinates=enterpriseSectorCoordinates, results=results)
+                self._doBlockedInQuadrantMove(quadrant=quadrant, enterpriseCoordinates=enterpriseSectorCoordinates, results=results)
 
     def _doManualWarpMove(self, deltaX: int, deltaY: int):
 
@@ -239,7 +256,7 @@ class EnterpriseMediator(MissesMediator):
 
         schedule(function_pointer=self._checkEffectComplete, interval=WARP_EFFECT_CHECK_INTERVAL)
 
-    def _doBlockedImpulseMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, results: LineOfSightResponse):
+    def _doBlockedInQuadrantMove(self, quadrant: Quadrant, enterpriseCoordinates: Coordinates, results: LineOfSightResponse):
         """
         Handle an impulse move where the Enterprise was blocked by an obstacle
 

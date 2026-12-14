@@ -121,6 +121,35 @@ class GameEngine(metaclass=SingletonV3):
         self._gameState.energy = self._gameState.energy - neededEnergyForImpulseMove
         self._gameState.opTime = travelDistance / 0.095
 
+    def inQuadrantWarp(self, newCoordinates: Coordinates, quadrant: Quadrant, enterprise: Enterprise):
+        """
+        Moves the Enterprise within the current quadrant using warp drive time and energy.
+
+        Args:
+            newCoordinates: The destination sector coordinates
+            quadrant:       The current quadrant
+            enterprise:     The enterprise sprite
+        """
+        travelDistance: float = self._computer.computeQuadrantDistance(self._gameState.currentSectorCoordinates, newCoordinates)
+        quadrant.placeEnterprise(enterprise, newCoordinates)
+
+        self._gameState.currentSectorCoordinates = newCoordinates
+        self.consumeWarpResources(travelDistance=travelDistance, warpFactor=self._gameState.warpFactor)
+
+    def consumeWarpResources(self, travelDistance: float, warpFactor: float):
+        """
+        Deducts warp travel energy and advances stardates/resources for a given distance and warp factor.
+
+        Args:
+            travelDistance: Distance traveled in quadrants
+            warpFactor:     Warp speed used
+        """
+        energyConsumed: float = self.computeEnergyForWarpTravel(travelDistance=travelDistance, warpFactor=warpFactor)
+        self._gameState.energy -= energyConsumed
+        self.updateTimeAfterWarpTravel(travelDistance=travelDistance, warpFactor=warpFactor)
+
+        self.logger.info(f'After warp travel consumed energy: {energyConsumed:.2f}')
+
     def updateTimeAfterImpulseTravel(self, travelDistance: float):
         """
         Time = dist/0.095;
