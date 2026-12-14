@@ -1,6 +1,5 @@
 
 from typing import Any
-from typing import cast
 
 from logging import Logger
 from logging import getLogger
@@ -24,7 +23,6 @@ pygletOptions.osx_alt_loop = True
 
 from arcade import View
 from arcade import Window
-from arcade import Texture
 from arcade import SectionManager
 
 from arcade import run as arcadeRun
@@ -57,24 +55,20 @@ from pytrek.engine.futures.EventEngine import EventEngine
 from pytrek.gui.CommandInputSection import CommandInputSection
 
 from pytrek.gui.ConsoleMessageType import ConsoleMessageType
-from pytrek.gui.DeviceStatusSection import DeviceStatusSection
+
 from pytrek.gui.GalaxySection import GalaxySection
 from pytrek.gui.GameOverSection import GameOverSection
-from pytrek.gui.LongRangeSensorScanSection import LongRangeSensorScanSection
-from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
-from pytrek.gui.MessageConsoleSection import MessageConsoleSection
 from pytrek.gui.QuadrantSection import QuadrantSection
-from pytrek.gui.StatusConsoleSection import StatusConsoleSection
-# from pytrek.gui.VatoLocoTextSection import VatoLocoTextSection
 from pytrek.gui.WarpEffectSection import WarpEffectSection
-from pytrek.gui.gamepieces.Enterprise import Enterprise
+from pytrek.gui.DeviceStatusSection import DeviceStatusSection
+from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
+from pytrek.gui.StatusConsoleSection import StatusConsoleSection
+from pytrek.gui.MessageConsoleSection import MessageConsoleSection
+from pytrek.gui.LongRangeSensorScanSection import LongRangeSensorScanSection
 
 from pytrek.mediators.EnterpriseMediator import EnterpriseMediator
-from pytrek.mediators.GalaxyMediator import GalaxyMediator
-from pytrek.mediators.QuadrantMediator import QuadrantMediator
 
 from pytrek.model.Galaxy import Galaxy
-from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.GameSettings import GameSettings
 
@@ -92,35 +86,41 @@ class PyTrek(View):
         self.logger: Logger = getLogger(__name__)
         super().__init__()
 
+        #
+        # I am cheating here because I know arcade uses PIL under the covers
+        #
+        fqFileName: str = LocateResources.getResourcesPath(bareFileName=FIXED_WIDTH_FONT_FILENAME,
+                                                           resourcePath=LocateResources.FONT_RESOURCES_PATH,
+                                                           packageName=LocateResources.FONT_RESOURCES_PACKAGE_NAME,
+                                                           )
+        ImageFont.truetype(fqFileName)
+
         self._sectionManager: SectionManager = SectionManager(self)
 
-        self.background:  Texture    = cast(Texture, None)      # noqa
-        self._enterprise: Enterprise = cast(Enterprise, None)   # noqa
-
-        self._intelligence: Intelligence             = cast(Intelligence, None)     # noqa
-        self._computer:     Computer                 = cast(Computer, None)         # noqa
-        self._gameEngine:   GameEngine               = cast(GameEngine, None)       # noqa
+        self._gameSettings: GameSettings
+        self._gameState:    GameState
+        self._gameEngine:   GameEngine
+        self._intelligence: Intelligence
+        self._computer:     Computer
+        self._galaxy:       Galaxy
         self._eventEngine:  EventEngine
-        self._gameState:    GameState                = cast(GameState, None)        # noqa
-        self._gameSettings: GameSettings             = cast(GameSettings, None)     # noqa
-        self._galaxy:       Galaxy                   = cast(Galaxy, None)           # noqa
-        self._quadrant:     Quadrant                 = cast(Quadrant, None)         # noqa
+        self._instantiateGameSingletons()   # Instantiate the above
 
-        self._quadrantMediator:   QuadrantMediator   = cast(QuadrantMediator, None)     # noqa
-        self._galaxyMediator:     GalaxyMediator     = cast(GalaxyMediator, None)       # noqa
+        self.messageConsoleSection: MessageConsoleSection
+        self._messageConsoleProxy:  MessageConsoleProxy
+        self._statusConsole:        StatusConsoleSection
+        self._enterpriseMediator:   EnterpriseMediator
+        self._quadrantSection:      QuadrantSection
+        self._commandInputSection:  CommandInputSection
 
-        self.messageConsoleSection:      MessageConsoleSection      = cast(MessageConsoleSection, None)     # noqa
-        self._messageConsoleProxy:       MessageConsoleProxy        = cast(MessageConsoleProxy, None)       # noqa
-        self._statusConsole:             StatusConsoleSection       = cast(StatusConsoleSection, None)      # noqa
-        self._quadrantSection:           QuadrantSection            = cast(QuadrantSection, None)           # noqa
-        self._commandInputSection:       CommandInputSection        = cast(CommandInputSection, None)       # noqa
-        self.galaxySection:              GalaxySection              = cast(GalaxySection, None)             # noqa
+        self.galaxySection:              GalaxySection
+        self.longRangeSensorScanSection: LongRangeSensorScanSection
+        self.warpEffectSection:          WarpEffectSection
+        self.deviceStatusSection:        DeviceStatusSection
+        self.gameOverSection:            GameOverSection
 
-        self.longRangeSensorScanSection: LongRangeSensorScanSection = cast(LongRangeSensorScanSection, None)    # noqa
-        self._enterpriseMediator:        EnterpriseMediator         = cast(EnterpriseMediator, None)            # noqa
+        self._setupUI()     # Instantiate the above UI sections and mediators
 
-        self._setupGame()
-        self._setupUI()
         self._enterpriseMediator.setWarpEffectSection(self.warpEffectSection)
 
         self._commandHandler:     CommandHandler = CommandHandler(view=self)
@@ -165,18 +165,10 @@ class PyTrek(View):
         # (Returning True would consume the event and block the window from closing).
         return False
 
-    def _setupGame(self):
+    def _instantiateGameSingletons(self):
         """
         We need to set up the game singletons in the correct order.  Do this here
         """
-        #
-        # I am cheating here because I know arcade uses PIL under the covers
-        #
-        fqFileName: str = LocateResources.getResourcesPath(bareFileName=FIXED_WIDTH_FONT_FILENAME,
-                                                           resourcePath=LocateResources.FONT_RESOURCES_PATH,
-                                                           packageName=LocateResources.FONT_RESOURCES_PACKAGE_NAME,
-                                                           )
-        ImageFont.truetype(fqFileName)
 
         self._gameSettings = GameSettings()     # Be able to read the preferences file
         self._gameState    = GameState()        # Set up the game parameters which uses the above
@@ -210,7 +202,6 @@ class PyTrek(View):
 
         self._quadrantSection.enterpriseMediator = self._enterpriseMediator
 
-        # self._commandInputSection = VatoLocoTextSection(left=0, bottom=0, callback=self._handleCommands, accept_keyboard_keys=True)
         self._commandInputSection = CommandInputSection(left=0, bottom=1, commandEnteredCallback=self._handleCommands)
         #
         # These sections are not enabled by default and disabled externally to here;  So make them public
@@ -225,9 +216,9 @@ class PyTrek(View):
         viewWidth:  int    = viewWindow.width
         viewHeight: int    = viewWindow.height
 
-        self.warpEffectSection:   WarpEffectSection   = WarpEffectSection(width=viewWidth, height=viewHeight)
-        self.deviceStatusSection: DeviceStatusSection = DeviceStatusSection(enabled=False)
-        self.gameOverSection:     GameOverSection     = GameOverSection(width=viewWidth, height=viewHeight)
+        self.warpEffectSection   = WarpEffectSection(width=viewWidth, height=viewHeight)
+        self.deviceStatusSection = DeviceStatusSection(enabled=False)
+        self.gameOverSection     = GameOverSection(width=viewWidth, height=viewHeight)
 
         #
         # Make the sections available

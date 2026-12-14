@@ -1,14 +1,11 @@
 
-from enum import Enum
+from enum import StrEnum
 
 
-class ShipCondition(Enum):
+class ShipCondition(StrEnum):
 
     Green   = 'Green'
     Yellow  = 'Yellow'
     Red     = 'Red'
     Docked  = 'Docked'
     Dead    = 'Dead'
-
-    def __str__(self):
-        return self.name

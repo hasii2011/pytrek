@@ -20,7 +20,7 @@ class TorpedoSpeeds:
     @classmethod
     def toTorpedoSpeed(cls, speedStr: str):
         """
-        Assumes the input string is comma delimited in the form:
+        Assumes the input string is comma-delimited in the form:
 
         enterprise,klingon,commander,super commander
 

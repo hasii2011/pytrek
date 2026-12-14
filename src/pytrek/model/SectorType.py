@@ -1,8 +1,8 @@
-from enum import Enum
+from enum import StrEnum
 
 
 # noinspection SpellCheckingInspection
-class SectorType(Enum):
+class SectorType(StrEnum):
 
     UNKNOWN              = 'Unknown'
     ENTERPRISE           = 'Enterprise'

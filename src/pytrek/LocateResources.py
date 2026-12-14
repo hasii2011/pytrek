@@ -10,18 +10,12 @@ import logging.config
 
 class LocateResources:
 
-    # noinspection SpellCheckingInspection
     RESOURCE_ENV_VAR:             str = 'RESOURCEPATH'
-    # noinspection SpellCheckingInspection
     RESOURCES_PACKAGE_NAME:       str = 'pytrek.resources'
-    # noinspection SpellCheckingInspection
     FONT_RESOURCES_PACKAGE_NAME:  str = 'pytrek.resources.fonts'
-    # noinspection SpellCheckingInspection
     IMAGE_RESOURCES_PACKAGE_NAME: str = 'pytrek.resources.images'
-    # noinspection SpellCheckingInspection
     SOUND_RESOURCES_PACKAGE_NAME: str = 'pytrek.resources.sounds'
 
-    # noinspection SpellCheckingInspection
     RESOURCES_PATH:       str = f'pytrek{osSep}resources'
     SOUND_RESOURCES_PATH: str = f'{RESOURCES_PATH}{osSep}sounds'
     IMAGE_RESOURCES_PATH: str = f'{RESOURCES_PATH}{osSep}images'

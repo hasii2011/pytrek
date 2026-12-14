@@ -187,8 +187,7 @@ class HelpView(View):
     def _onClickDown(self, event: UIOnClickEvent):
         self.__scrollHelp(event, 5)                 # TODO: make this increment configurable
 
-    # noinspection PyUnusedLocal
-    def _onClickOk(self, event: UIOnClickEvent):
+    def _onClickOk(self, _event: UIOnClickEvent):
         self._completeCallback()
 
     def __scrollHelp(self, event: UIOnClickEvent, scroll_y: int):

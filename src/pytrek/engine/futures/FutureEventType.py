@@ -1,9 +1,9 @@
 
-from enum import Enum
+from enum import StrEnum
 
 
 # noinspection SpellCheckingInspection
-class FutureEventType(Enum):
+class FutureEventType(StrEnum):
 
     SPY                             = 'Spy'                     # spy event happens always (no future[] entry)    FSPY
     SUPER_NOVA                      = 'Super Nova'              # Supernova                                       FSNOVA

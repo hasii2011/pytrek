@@ -1,8 +1,8 @@
 
-from enum import Enum
+from enum import StrEnum
 
 
-class EnemyMovementMode(Enum):
+class EnemyMovementMode(StrEnum):
     """
     Controls how and when enemies reposition within the current quadrant:
     * RealTime:  SST2K skill-gated movement on a real-time interval timer
