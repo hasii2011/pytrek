@@ -86,14 +86,14 @@ class EnterpriseTorpedoMediator(MissesMediator):
         self._explosions.clear()
 
     def update(self, quadrant: Quadrant):
-        hadActiveTorpedoes: bool = len(self._torpedoes) > 0
+        hadActiveEffects: bool = len(self._torpedoes) > 0 or len(self._explosions) > 0
         self._torpedoes.update()
         self._explosions.update()
         self._handleTorpedoHits(quadrant=quadrant)
         self._handleTorpedoMisses(quadrant=quadrant)
         self._handleMissRemoval(quadrant, cast(Misses, self._misses))   # noqa
 
-        if hadActiveTorpedoes is True and len(self._torpedoes) == 0:
+        if hadActiveEffects is True and len(self._torpedoes) == 0 and len(self._explosions) == 0:
             self._notifyVolleyComplete(quadrant=quadrant)
 
     def fireEnterpriseTorpedoesAtKlingons(self, quadrant: Quadrant):

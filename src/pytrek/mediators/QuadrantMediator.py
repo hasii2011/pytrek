@@ -90,7 +90,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._cm:  CommanderMediator             = CommanderMediator()
         self._scm: SuperCommanderMediator        = SuperCommanderMediator()
 
-        self._epm: EnterprisePhaserMediator      = EnterprisePhaserMediator()
+        self._epm: EnterprisePhaserMediator      = EnterprisePhaserMediator(volleyCompleteCallback=self.advanceTurnEnemyMovement)
 
         self._messageConsole: MessageConsoleProxy = MessageConsoleProxy()
 
@@ -137,10 +137,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._ptm.fireEnterpriseTorpedoesAtKlingons(quadrant=quadrant)
 
     def firePhasers(self, quadrant: Quadrant):
-        hasEnemies: bool = quadrant.klingonCount > 0 or quadrant.commanderCount > 0 or quadrant.superCommanderCount > 0
         self._epm.firePhasers(quadrant=quadrant)
-        if hasEnemies is True:
-            self.advanceTurnEnemyMovement(quadrant=quadrant)
 
     def dock(self, quadrant: Quadrant):
         """
@@ -234,7 +231,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         self._ctm.update(quadrant=quadrant)
         self._ptm.update(quadrant=quadrant)
         self._stm.update(quadrant=quadrant)
-        self._epm.update()
+        self._epm.update(quadrant=quadrant)
         if quadrant.klingonCount == 0 and quadrant.commanderCount == 0 and quadrant.superCommanderCount == 0:
             self._gameState.shipCondition = ShipCondition.Green
 

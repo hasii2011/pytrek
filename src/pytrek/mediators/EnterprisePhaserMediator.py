@@ -1,5 +1,8 @@
 
+from typing import List
 from typing import cast
+from typing import Callable
+from typing import Optional
 
 from logging import Logger
 from logging import getLogger
@@ -32,6 +35,9 @@ from pytrek.model.Quadrant import Quadrant
 from pytrek.settings.GameSettings import GameSettings
 
 
+PhaserVolleyCompleteCallback = Callable[[Quadrant], None]
+
+
 class EnterprisePhaserMediator(BaseMediator):
     """
     Handles Phaser firing, damage calculations, visual rendering, and audio
@@ -47,11 +53,13 @@ class EnterprisePhaserMediator(BaseMediator):
         * Processes enemy destruction and removal from the quadrant.
     """
 
-    def __init__(self):
+    def __init__(self, volleyCompleteCallback: Optional[PhaserVolleyCompleteCallback] = None):
 
         super().__init__()
 
         self.logger: Logger = getLogger(__name__)
+
+        self._volleyCompleteCallback: Optional[PhaserVolleyCompleteCallback] = volleyCompleteCallback
 
         self._gameSettings:   GameSettings   = GameSettings()
         self._gameEngine:     GameEngine     = GameEngine()
@@ -61,20 +69,30 @@ class EnterprisePhaserMediator(BaseMediator):
 
         self._messageConsole: MessageConsoleProxy = MessageConsoleProxy()
 
-        self._phaserBolts: SpriteList = SpriteList()
+        self._phaserBolts:  SpriteList  = SpriteList()
+        self._pendingKills: List[Enemy] = []
         self._phaserFireTextures: TextureList = self._loadFirePhaserTextures()
 
     def draw(self):
         self._phaserBolts.draw()
 
-    def update(self):
+    def update(self, quadrant: Quadrant):
+        hadActiveBolts: bool = len(self._phaserBolts) > 0
         self._phaserBolts.update()
+        if hadActiveBolts is True and len(self._phaserBolts) == 0:
+            for enemy in self._pendingKills:
+                self._killEnemy(enemy=enemy)
+            self._pendingKills.clear()
+            quadrant.removeDeadEnemies()
+            if self._volleyCompleteCallback:
+                self._volleyCompleteCallback(quadrant)
 
     def clear(self):
         """
         Clears all active Phaser bolts when leaving a quadrant.
         """
         self._phaserBolts.clear()
+        self._pendingKills.clear()
 
     def phaserFireTextures(self) -> TextureList:
         return self._phaserFireTextures
@@ -101,14 +119,14 @@ class EnterprisePhaserMediator(BaseMediator):
 
             self._gameState.energy -= phaserPower
             for enemy in enemies:
-                self._damageEnemy(enemy, enterpriseCoordinates, phaserPower)
+                if enemy.power > 0.0:
+                    self._damageEnemy(enemy, enterpriseCoordinates, phaserPower)
 
-                self._placePhaserBolt(enterprise=quadrant.enterprise, enemy=enemy)
-                self._soundMachine.playSound(soundType=SoundType.PhaserFired)
-                if enemy.power <= 0.0:
-                    self._killEnemy(enemy=enemy)
-
-            quadrant.removeDeadEnemies()
+                    self._placePhaserBolt(enterprise=quadrant.enterprise, enemy=enemy)
+                    self._soundMachine.playSound(soundType=SoundType.PhaserFired)
+                    if enemy.power <= 0.0:
+                        enemy.power = 0.0
+                        self._pendingKills.append(enemy)
 
     def _placePhaserBolt(self, enterprise: Enterprise, enemy: Enemy):
 
