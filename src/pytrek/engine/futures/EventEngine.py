@@ -22,6 +22,11 @@ from pytrek.GameState import GameState
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
+from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import CoordinatesState
+from pytrek.model.FrozenStates import EventEngineState
+from pytrek.model.FrozenStates import FutureEventState
+
 from pytrek.settings.GameSettings import GameSettings
 
 EventMap = NewType('EventMap', Dict[FutureEventType, FutureEvent])
@@ -113,6 +118,49 @@ class EventEngine(metaclass=SingletonV3):
         """
         arcadeUnschedule(self._doEventChecking)
 
+    def freezeState(self) -> EventEngineState:
+        """
+        Serializes all scheduled events in _eventMap to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary mapping each FutureEventType name to its serialized state
+        """
+        eventsData: EventEngineState = EventEngineState({})
+        for eventType, futureEvent in self._eventMap.items():
+            coordsData: CoordinatesState | None = None
+            if futureEvent.quadrantCoordinates is not None:
+                coordsData = futureEvent.quadrantCoordinates.toJson()
+            eventsData[eventType.name] = {
+                'starDate':            futureEvent.starDate,
+                'schedulable':         futureEvent.schedulable,
+                'quadrantCoordinates': coordsData,
+            }
+        return eventsData
+
+    def thawState(self, eventData: EventEngineState):
+        """
+        Restores scheduled events in-place from frozen state data and re-attaches callbacks.
+
+        Args:
+            eventData: Frozen event dictionary produced by freezeState()
+        """
+        for eventType in FutureEventType:
+            if eventType == FutureEventType.SPY:
+                continue
+
+            futureEvent: FutureEvent = self._createTemplateEvent(eventType=eventType)
+            if eventType.name in eventData:
+                entry: FutureEventState = eventData[eventType.name]
+                futureEvent.starDate    = float(entry['starDate'])
+                futureEvent.schedulable = bool(entry['schedulable'])
+                coordsData: CoordinatesState | None = entry['quadrantCoordinates']
+                if coordsData is not None:
+                    futureEvent.quadrantCoordinates = Coordinates(x=int(coordsData['x']), y=int(coordsData['y']))
+                else:
+                    futureEvent.quadrantCoordinates = None
+
+            self._eventMap[eventType] = futureEvent
+
     def _doEventChecking(self, deltaTime: float):
         """
         This is the periodic method that periodically fires
@@ -175,7 +223,6 @@ class EventEngine(metaclass=SingletonV3):
                     self.logger.warning(f'Unhandled event: {eventType}')
 
     def _setupEventMap(self) -> EventMap:
-
         eventMap: EventMap = EventMap({})
 
         for fsEventType in FutureEventType:
@@ -216,6 +263,20 @@ class EventEngine(metaclass=SingletonV3):
             futureEvent.schedulable = False
 
         return futureEvent
+
+    def _createTemplateEvent(self, eventType: FutureEventType) -> FutureEvent:
+        """
+        Creates a FutureEvent with its handler callback attached for eventType.
+        """
+        if eventType == FutureEventType.SUPER_NOVA:
+            return self._eventCreator.createSuperNovaEvent()
+        if eventType == FutureEventType.COMMANDER_ATTACKS_BASE:
+            return self._eventCreator.createCommanderAttacksBaseEvent()
+        if eventType == FutureEventType.COMMANDER_DESTROYS_BASE:
+            return self._eventCreator.createCommanderDestroysBaseEvent()
+        if eventType == FutureEventType.TRACTOR_BEAM:
+            return self._eventCreator.createTractorBeamEvent()
+        return FutureEvent(eventType)
 
     def __repr__(self):
 

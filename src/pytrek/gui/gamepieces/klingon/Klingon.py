@@ -8,8 +8,9 @@ from pytrek.model.Coordinates import Coordinates
 
 class Klingon(BaseEnemy):
 
-    FILENAME:       str = 'KlingonD7.png'
-    ROTATION_ANGLE: int = 125   # Orientation of sprite
+    FILENAME:       str   = 'KlingonD7.png'
+    ROTATION_ANGLE: int   = 270   # Orientation of sprite;  Zero is point straight right
+    SPRITE_SCALE:   float = 0.0625
 
     def __init__(self, coordinates: Coordinates, moveInterval: int = 0):
         """
@@ -18,7 +19,7 @@ class Klingon(BaseEnemy):
             coordinates:   Current Game Position
             moveInterval:  Only set at advanced game levels
         """
-        super().__init__(filename=Klingon.FILENAME, coordinates=coordinates)
+        super().__init__(filename=Klingon.FILENAME, coordinates=coordinates, scale=Klingon.SPRITE_SCALE)
 
         self.id           = EnemyId(f'Klingon-{self.gameCoordinates}')
         self.moveInterval = moveInterval

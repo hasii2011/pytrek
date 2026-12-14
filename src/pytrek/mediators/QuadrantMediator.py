@@ -136,8 +136,12 @@ class QuadrantMediator(metaclass=SingletonV3):
     def fireEnterpriseTorpedoes(self, quadrant: Quadrant):
         self._ptm.fireEnterpriseTorpedoesAtKlingons(quadrant=quadrant)
 
-    def firePhasers(self, quadrant: Quadrant):
-        self._epm.firePhasers(quadrant=quadrant)
+    def firePhasers(self, quadrant: Quadrant, phaserPower: float, raiseShieldsAfterPhasers: bool = True):
+        self._epm.firePhasers(
+            quadrant=quadrant,
+            phaserPower=phaserPower,
+            raiseShieldsAfterPhasers=raiseShieldsAfterPhasers,
+        )
 
     def dock(self, quadrant: Quadrant):
         """
@@ -174,7 +178,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         enterprise.inMotion = False
 
         if sectorCoordinates is None:
-            currentSectorCoordinates: Coordinates = self._intelligence.generateSectorCoordinates()
+            currentSectorCoordinates: Coordinates = quadrant.getRandomEmptySector().coordinates
         else:
             currentSectorCoordinates = sectorCoordinates
         #

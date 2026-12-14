@@ -4,6 +4,8 @@ from unittest import main as unitTestMain
 
 from pytrek.Constants import MAX_SECTOR_X_COORDINATE
 from pytrek.Constants import MAX_SECTOR_Y_COORDINATE
+from pytrek.Constants import MIN_SECTOR_X_COORDINATE
+from pytrek.Constants import MIN_SECTOR_Y_COORDINATE
 from pytrek.engine.Direction import Direction
 from pytrek.model.Coordinates import Coordinates
 
@@ -84,43 +86,43 @@ class TestCoordinates(ProjectTestBase):
         self.assertEqual(newCoordinate.y, EXPECTED_Y_COORDINATE_SE_MOVEMENT, "Should have incremented 'y'")
 
     def testXTooSmall(self):
-        coordinate = Coordinates(-1, 0)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE - 1, MIN_SECTOR_Y_COORDINATE)
         self.assertFalse(coordinate.valid())
 
     def testXTooBig(self):
-        coordinate = Coordinates(MAX_SECTOR_X_COORDINATE + 1, 0)
+        coordinate = Coordinates(MAX_SECTOR_X_COORDINATE + 1, MIN_SECTOR_Y_COORDINATE)
         self.assertFalse(coordinate.valid())
 
     def testXLowBoundaryOk(self):
-        coordinate = Coordinates(0, 0)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE, MIN_SECTOR_Y_COORDINATE)
         self.assertTrue(coordinate.valid())
 
     def testXMidValueOk(self):
-        coordinate = Coordinates(5, 0)
+        coordinate = Coordinates(5, MIN_SECTOR_Y_COORDINATE)
         self.assertTrue(coordinate.valid())
 
     def testXHighBoundaryOk(self):
-        coordinate = Coordinates(MAX_SECTOR_X_COORDINATE, 0)
+        coordinate = Coordinates(MAX_SECTOR_X_COORDINATE, MIN_SECTOR_Y_COORDINATE)
         self.assertTrue(coordinate.valid())
 
     def testYTooSmall(self):
-        coordinate = Coordinates(0, -1)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE, MIN_SECTOR_Y_COORDINATE - 1)
         self.assertFalse(coordinate.valid())
 
     def testYTooBig(self):
-        coordinate = Coordinates(0, MAX_SECTOR_Y_COORDINATE + 1)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE, MAX_SECTOR_Y_COORDINATE + 1)
         self.assertFalse(coordinate.valid())
 
     def testYLowBoundaryOk(self):
-        coordinate = Coordinates(0, 0)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE, MIN_SECTOR_Y_COORDINATE)
         self.assertTrue(coordinate.valid())
 
     def testYMidValueOk(self):
-        coordinate = Coordinates(0, 5)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE, 5)
         self.assertTrue(coordinate.valid())
 
     def testYHighBoundaryOk(self):
-        coordinate = Coordinates(0, MAX_SECTOR_Y_COORDINATE)
+        coordinate = Coordinates(MIN_SECTOR_X_COORDINATE, MAX_SECTOR_Y_COORDINATE)
         self.assertTrue(coordinate.valid())
 
     def testToCoordinatesNotNone(self):
@@ -141,7 +143,7 @@ class TestCoordinates(ProjectTestBase):
         invalidX: int = MAX_SECTOR_X_COORDINATE + 1
         values: str = f'{invalidX},5'
         actualCoordinates:   Coordinates = Coordinates.toCoordinates(values=values)
-        expectedCoordinates: Coordinates = Coordinates(0, 0)
+        expectedCoordinates: Coordinates = Coordinates(1, 1)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Did not detect invalid X')
 
@@ -150,7 +152,7 @@ class TestCoordinates(ProjectTestBase):
         invalidY: int = MAX_SECTOR_Y_COORDINATE + 1
         values: str = f'5,{invalidY}'
         actualCoordinates:   Coordinates = Coordinates.toCoordinates(values=values)
-        expectedCoordinates: Coordinates = Coordinates(0, 0)
+        expectedCoordinates: Coordinates = Coordinates(1, 1)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Did not detect invalid Y')
 

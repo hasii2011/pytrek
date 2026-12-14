@@ -37,7 +37,7 @@ class HelpView(View):
 
         self._uiManager: UIManager = UIManager()
 
-        title:              UILabel    = self._createLabel(text='PyArcadeStarTrek Help', height=24, fontSize=18)
+        title:              UILabel    = self._createLabel(text='PyTrek Help', height=24, fontSize=18)
         self._helpTextArea: UITextArea = self._createHelpTextArea()
 
         buttonBox: UIBoxLayout = self._createScrollButtonContainer()
@@ -192,7 +192,7 @@ class HelpView(View):
 
     def __scrollHelp(self, event: UIOnClickEvent, scroll_y: int):
         """
-        This is my hack to do scrolling.  I do not kno2 how to post an event on arcade's
+        This is my hack to do scrolling.  I do not know how to post an event on arcade's
         UI event queue;  Not sure if that is possible at this point
 
         Only scroll in the vertical direction

@@ -1,26 +1,32 @@
 
 from typing import List
+from typing import Tuple
 
 from logging import DEBUG
 from logging import Logger
 from logging import getLogger
 
 from collections import namedtuple
+from dataclasses import dataclass
 
 from random import randint
-from random import randrange
 from random import random
 from random import choice
 
+from math import fabs
 from math import log
 
 from codeallybasic.SingletonV3 import SingletonV3
 
-from pytrek.Constants import GALAXY_COLUMNS
-from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import MAX_QUADRANT_X_COORDINATE
+from pytrek.Constants import MAX_QUADRANT_Y_COORDINATE
+from pytrek.Constants import MAX_SECTOR_X_COORDINATE
+from pytrek.Constants import MAX_SECTOR_Y_COORDINATE
 from pytrek.Constants import MINIMUM_SAFE_WARP_FACTOR
-from pytrek.Constants import QUADRANT_COLUMNS
-from pytrek.Constants import QUADRANT_ROWS
+from pytrek.Constants import MIN_QUADRANT_X_COORDINATE
+from pytrek.Constants import MIN_QUADRANT_Y_COORDINATE
+from pytrek.Constants import MIN_SECTOR_X_COORDINATE
+from pytrek.Constants import MIN_SECTOR_Y_COORDINATE
 
 from pytrek.engine.Direction import Direction
 from pytrek.engine.GameType import GameType
@@ -50,6 +56,73 @@ KLINGON_BASE_OFFSET:     float = 0.15
 # Inverts the 1..5 PlayerType skill scale (Novice=1 ... Emeritus=5) into a
 # 5..1 enemy firing interval multiplier (Emeritus=x1 fastest, Novice=x5 slowest).
 SKILL_SCALE_INVERSION_BASE: int = PlayerType.Emeritus.value + 1
+
+# SST2K 1000-point weighted device table for critical-hit selection (randdevice).
+type DeviceDamageWeight  = Tuple[DeviceType, int]
+type DeviceDamageWeights = List[DeviceDamageWeight]
+
+DEVICE_DAMAGE_WEIGHT_TOTAL: int = 1000
+DEVICE_DAMAGE_WEIGHTS: DeviceDamageWeights = [
+    (DeviceType.ShortRangeSensors, 105),
+    (DeviceType.LongRangeSensors,  105),
+    (DeviceType.Phasers,           120),
+    (DeviceType.PhotonTubes,       120),
+    (DeviceType.LifeSupport,        25),
+    (DeviceType.WarpEngines,        65),
+    (DeviceType.ImpulseEngines,     70),
+    (DeviceType.Shields,           145),
+    (DeviceType.SubspaceRadio,      30),
+    (DeviceType.ShuttleCraft,       45),
+    (DeviceType.Computer,           15),
+    (DeviceType.NavigationSystem,   20),
+    (DeviceType.Transporter,        75),
+    (DeviceType.ShieldControl,      20),
+    (DeviceType.DeathRay,           10),
+    (DeviceType.SpaceProbe,         30),
+]
+"""
+Maps each DeviceType to its out-of-1000 critical-hit weight from SST2K's
+randdevice() table so exposed systems (Shields, Phasers, Photon Tubes, Sensors)
+are damaged more often than protected ones (Computer, Death Ray).
+"""
+
+# SST2K critical-hit (fry) formula constants.
+CRITICAL_HIT_THRESHOLD_BASE:       float = 275.0
+CRITICAL_HIT_SKILL_STEP:           float = 25.0
+CRITICAL_HIT_THRESHOLD_MIN_SCALE:  float = 1.0
+CRITICAL_HIT_THRESHOLD_MAX_SCALE:  float = 1.5
+CRITICAL_HIT_COUNT_DIVISOR_BASE:   float = 500.0
+CRITICAL_HIT_COUNT_DIVISOR_JITTER: float = 100.0
+CRITICAL_HIT_DAMAGE_MIN_DIVISOR:   float = 75.0
+CRITICAL_HIT_DAMAGE_MAX_DIVISOR:   float = 100.0
+
+# SST2K phaser overheat formula constants.
+PHASER_OVERHEAT_POWER_THRESHOLD:  float = 1500.0
+PHASER_OVERHEAT_PROBABILITY_RATE: float = 0.00038
+PHASER_OVERHEAT_DAMAGE_MIN:       float = 1.0
+PHASER_OVERHEAT_DAMAGE_MAX:       float = 2.0
+
+# SST2K torpedo misfire spread and tube-damage formula constants.
+TORPEDO_MISFIRE_SPREAD_THRESHOLD:   float = 0.47
+TORPEDO_MISFIRE_DAMAGE_PROBABILITY: float = 0.20
+TORPEDO_MISFIRE_DAMAGE_MIN:         float = 1.0
+TORPEDO_MISFIRE_DAMAGE_MAX:         float = 3.0
+
+# SST2K collision / ramming damage formula constants.
+COLLISION_DAMAGE_HARDNESS_SCALE: float = 10.0
+COLLISION_DAMAGE_BASE_OFFSET:    float = 1.0
+COLLISION_MIN_DEVICES_DAMAGED:   int   = 1
+COLLISION_MAX_DEVICES_DAMAGED:   int   = 3
+COLLISION_DEFAULT_HARDNESS:      float = 1.0
+
+
+@dataclass
+class CriticalHitDamage:
+    """
+    Represents a single device hit produced by SST2K critical-hit resolution.
+    """
+    deviceType:  DeviceType
+    extraDamage: float
 
 
 class Intelligence(metaclass=SingletonV3):
@@ -98,8 +171,8 @@ class Intelligence(metaclass=SingletonV3):
         """
         Generate a random set of sector coordinates
         """
-        x = randrange(QUADRANT_COLUMNS)
-        y = randrange(QUADRANT_ROWS)
+        x: int = randint(MIN_SECTOR_X_COORDINATE, MAX_SECTOR_X_COORDINATE)
+        y: int = randint(MIN_SECTOR_Y_COORDINATE, MAX_SECTOR_Y_COORDINATE)
 
         return Coordinates(x=x, y=y)
 
@@ -107,8 +180,8 @@ class Intelligence(metaclass=SingletonV3):
         """
         Generate a random set of quadrant coordinates
         """
-        x = randrange(GALAXY_COLUMNS)
-        y = randrange(GALAXY_ROWS)
+        x: int = randint(MIN_QUADRANT_X_COORDINATE, MAX_QUADRANT_X_COORDINATE)
+        y: int = randint(MIN_QUADRANT_Y_COORDINATE, MAX_QUADRANT_Y_COORDINATE)
 
         return Coordinates(x, y)
 
@@ -277,7 +350,7 @@ class Intelligence(metaclass=SingletonV3):
 
         Returns:
         """
-        scPower: float = 1175.0 + (400.0 * self.rand()) + (50.0 * playerType.value)
+        scPower: float = 1175.0 + (400.0 * self.rand()) + (125.0 * playerType.value)
         return scPower
 
     def computeKlingonFiringInterval(self) -> int:
@@ -380,11 +453,7 @@ class Intelligence(metaclass=SingletonV3):
 
     def computeRandomPlanetType(self) -> PlanetType:
 
-        planetTypeList = [name for name in dir(PlanetType) if not name.startswith('_')]
-
-        planetName: str = choice(planetTypeList)
-
-        return PlanetType(planetName)
+        return choice(list(PlanetType))
 
     def computeBaseAttackInterval(self, remainingGameTime: float) -> float:
         interval: float = self.exponentialRandom(0.3 * remainingGameTime)
@@ -498,6 +567,142 @@ class Intelligence(metaclass=SingletonV3):
         Returns:
         """
         return -average * log(1e-7 + self.rand())
+
+    def selectRandomDeviceToDamage(self) -> DeviceType:
+        """
+        Selects a ship device using SST2K's 1000-point weighted probability table.
+
+        Returns:
+            Weighted random DeviceType
+        """
+        roll:      int = randint(0, DEVICE_DAMAGE_WEIGHT_TOTAL - 1)
+        weightSum: int = 0
+        for deviceType, weight in DEVICE_DAMAGE_WEIGHTS:
+            weightSum += weight
+            if roll < weightSum:
+                return deviceType
+
+        return DEVICE_DAMAGE_WEIGHTS[-1][0]
+
+    def computeCriticalHitDamage(self, hitValue: float, playerType: PlayerType) -> List[CriticalHitDamage]:
+        """
+        Resolves SST2K critical-hit device damage (fry) for a hit that penetrated shields.
+
+        Args:
+            hitValue:   Degraded enemy hit strength that got past shields
+            playerType: Current player skill level (Novice=1 ... Emeritus=5)
+
+        Returns:
+            List of CriticalHitDamage entries (empty if hitValue did not trigger a critical hit)
+        """
+        damagedDevices: List[CriticalHitDamage] = []
+        if hitValue <= 0.0:
+            return damagedDevices
+
+        scaleRange:     float = CRITICAL_HIT_THRESHOLD_MAX_SCALE - CRITICAL_HIT_THRESHOLD_MIN_SCALE
+        thresholdScale: float = CRITICAL_HIT_THRESHOLD_MIN_SCALE + (self.rand() * scaleRange)
+        threshold:      float = (CRITICAL_HIT_THRESHOLD_BASE - (CRITICAL_HIT_SKILL_STEP * playerType.value)) * thresholdScale
+        if hitValue < threshold:
+            return damagedDevices
+
+        countDivisor:  float = CRITICAL_HIT_COUNT_DIVISOR_BASE + (self.rand() * CRITICAL_HIT_COUNT_DIVISOR_JITTER)
+        remainingCrit: int   = int(1.0 + (hitValue / countDivisor))
+        damageFactor:  float = self._gameSettings.damageAdjuster * playerType.value
+        divisorRange:  float = CRITICAL_HIT_DAMAGE_MAX_DIVISOR - CRITICAL_HIT_DAMAGE_MIN_DIVISOR
+
+        while remainingCrit > 0:
+            deviceType:  DeviceType = self.selectRandomDeviceToDamage()
+            divisor:     float      = CRITICAL_HIT_DAMAGE_MIN_DIVISOR + (self.rand() * divisorRange)
+            extraDamage: float      = (hitValue * damageFactor) / (remainingCrit * divisor)
+            damagedDevices.append(CriticalHitDamage(deviceType=deviceType, extraDamage=extraDamage))
+            remainingCrit -= 1
+
+        return damagedDevices
+
+    def computePhaserOverheatDamage(self, phaserPower: float, playerType: PlayerType) -> float:
+        """
+        Computes SST2K Phaser overheat damage when firing above PHASER_OVERHEAT_POWER_THRESHOLD.
+
+        Args:
+            phaserPower: Energy expended on the Phaser volley
+            playerType:  Current player skill level (Novice=1 ... Emeritus=5)
+
+        Returns:
+            Extra damage to add to Phasers (0.0 if phasers did not overheat)
+        """
+        if phaserPower <= PHASER_OVERHEAT_POWER_THRESHOLD:
+            return 0.0
+
+        overheatProbability: float = (phaserPower - PHASER_OVERHEAT_POWER_THRESHOLD) * PHASER_OVERHEAT_PROBABILITY_RATE
+        if self.rand() >= overheatProbability:
+            return 0.0
+
+        damageFactor: float = self._gameSettings.damageAdjuster * playerType.value
+        damageRange:  float = PHASER_OVERHEAT_DAMAGE_MAX - PHASER_OVERHEAT_DAMAGE_MIN
+        damageScale:  float = PHASER_OVERHEAT_DAMAGE_MIN + (self.rand() * damageRange)
+        extraDamage:  float = damageFactor * damageScale * (1.0 + overheatProbability)
+
+        return extraDamage
+
+    def didTorpedoMisfire(self) -> bool:
+        """
+        Determines whether a photon torpedo misfires using the canonical SST2K
+        check (exact probability: 0.0036, ~1 in 278 shots):
+            r = (Rand() + Rand()) * 0.5 - 0.5
+            misfire if fabs(r) >= 0.47
+
+        Returns:
+            True if the torpedo misfired, else False
+        """
+        spread: float = ((self.rand() + self.rand()) * 0.5) - 0.5
+        return fabs(spread) >= TORPEDO_MISFIRE_SPREAD_THRESHOLD
+
+    def computeTorpedoMisfireDamage(self, playerType: PlayerType) -> float:
+        """
+        Computes SST2K photon-tube damage on a torpedo misfire (20% chance).
+
+        Args:
+            playerType: Current player skill level (Novice=1 ... Emeritus=5)
+
+        Returns:
+            Extra damage to add to PhotonTubes (0.0 if tubes were not damaged)
+        """
+        if self.rand() >= TORPEDO_MISFIRE_DAMAGE_PROBABILITY:
+            return 0.0
+
+        damageFactor: float = self._gameSettings.damageAdjuster * playerType.value
+        damageRange:  float = TORPEDO_MISFIRE_DAMAGE_MAX - TORPEDO_MISFIRE_DAMAGE_MIN
+        extraDamage:  float = damageFactor * (TORPEDO_MISFIRE_DAMAGE_MIN + (self.rand() * damageRange))
+
+        return extraDamage
+
+    def computeCollisionDamage(
+        self,
+        opTime:     float,
+        playerType: PlayerType,
+        hardness:   float = COLLISION_DEFAULT_HARDNESS
+    ) -> List[CriticalHitDamage]:
+        """
+        Computes SST2K collision / ramming device damage for 1 to 3 randomly selected devices.
+
+        Args:
+            opTime:     Elapsed operation time for the move
+            playerType: Current player skill level (Novice=1 ... Emeritus=5)
+            hardness:   Obstacle hardness factor
+
+        Returns:
+            List of CriticalHitDamage entries to apply to ship devices
+        """
+        damagedDevices: List[CriticalHitDamage] = []
+        damageCount:    int   = randint(COLLISION_MIN_DEVICES_DAMAGED, COLLISION_MAX_DEVICES_DAMAGED)
+        damageFactor:   float = self._gameSettings.damageAdjuster * playerType.value
+
+        for _ in range(damageCount):
+            deviceType:  DeviceType = self.selectRandomDeviceToDamage()
+            extraDamage: float      = opTime + ((COLLISION_DAMAGE_HARDNESS_SCALE * hardness * self.rand()) + COLLISION_DAMAGE_BASE_OFFSET) * damageFactor
+            damagedDevices.append(CriticalHitDamage(deviceType=deviceType, extraDamage=extraDamage))
+
+        return damagedDevices
 
     def _computeEnemyFiringSkillScale(self) -> int:
         """

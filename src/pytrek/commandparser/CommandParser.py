@@ -33,11 +33,12 @@ WARP_CMD:    CommandPattern = CommandPattern('w |^warp ')
 MOVE_CMD:    CommandPattern = CommandPattern('^m |^move ')
 LRSCAN_CMD:  CommandPattern = CommandPattern('^l|^lrscan')
 DAMAGES_CMD: CommandPattern = CommandPattern('^da|^damages')
+CALL_CMD:    CommandPattern = CommandPattern('^call\\b')
 CHART_CMD:   CommandPattern = CommandPattern('^c|^chart')
 HELP_CMD:    CommandPattern = CommandPattern('^help')
 DOCK_CMD:    CommandPattern = CommandPattern('^d|^dock')
-SAVE_CMD:    CommandPattern = CommandPattern('^sa|^save')
-LOAD_CMD:    CommandPattern = CommandPattern('^lo|^load')
+FREEZE_CMD:  CommandPattern = CommandPattern('^freeze\\b')
+FROZEN_CMD:  CommandPattern = CommandPattern('^frozen\\b')
 QUIT_CMD:    CommandPattern = CommandPattern('^q|^quit')
 #
 # The following is for debugging events;  Requires that the debugEvents key
@@ -58,10 +59,12 @@ PatternToCommandType: Dict[CommandPattern, CommandType] = {
     MOVE_CMD:    CommandType.Move,
     LRSCAN_CMD:  CommandType.LongRangeScan,
     DAMAGES_CMD: CommandType.Damages,
+    CALL_CMD:    CommandType.Call,
     CHART_CMD:   CommandType.Chart,
     HELP_CMD:    CommandType.Help,
     DOCK_CMD:    CommandType.Dock,
-    SAVE_CMD:    CommandType.Save,
+    FREEZE_CMD:  CommandType.Freeze,
+    FROZEN_CMD:  CommandType.Frozen,
     EVENT_CMD:   CommandType.Event,
     QUIT_CMD:    CommandType.Quit
 }
@@ -76,9 +79,9 @@ class CommandParser:
 
     The various `_parseXXXCommand` methods may throw an `InvalidCommandValueException` if the command values
     are invalid.  For example, inputting non-numeric input to the `rest` command or inputting an
-    invalid coordinate pair to the `move`
+    invalid coordinate pair to the `move` command
 
-    The `move` may also throw an `InvalidCommandException` if its subcommand is not valid.
+    The `move` command may also throw an `InvalidCommandException` if its subcommand is not valid.
 
     """
     def __init__(self, asciiMode: bool = False):
@@ -104,6 +107,8 @@ class CommandParser:
                 parsedCommand = self._parseWarpCommand(parsedCommand=parsedCommand)
             case CommandType.Move:
                 parsedCommand = self._parseMoveCommand(parsedCommand=parsedCommand)
+            case CommandType.Call:
+                pass            # nothing else to do
             case CommandType.Chart:
                 pass            # nothing else to do
             case CommandType.LongRangeScan:
@@ -114,8 +119,10 @@ class CommandParser:
                 pass            # nothing else to do
             case CommandType.Dock:
                 pass            # nothing else to do
-            case CommandType.Save:
-                pass            # nothing else to do
+            case CommandType.Freeze:
+                self._parseFreeze(rawCommandStr=commandStr, parsedCommand=parsedCommand)
+            case CommandType.Frozen:
+                self._parseFrozen(rawCommandStr=commandStr, parsedCommand=parsedCommand)
             case CommandType.Quit:
                 pass            # nothing else to do
             case CommandType.Event:
@@ -124,6 +131,27 @@ class CommandParser:
             case _:
                 self.logger.error(f'Invalid command: {self._commandStr}')
                 raise InvalidCommandException(message=f'Invalid command: {self._commandStr}')
+
+        return parsedCommand
+
+    def _matchCommand(self, commandStr: str) -> ParsedCommand:
+        """
+        Loop through the regular expression dictionary attempting to find a match
+        Args:
+            commandStr: The full captured command text
+
+        Returns:  The parsed command with the correct command type or a pass through exception
+        """
+
+        parsedCommand: ParsedCommand = ParsedCommand(commandType=CommandType.NoCommand)
+
+        for pattern in PatternToCommandType.keys():
+            cmdPattern: CommandPattern    = pattern
+            match:      regExMatch | None = regExSearch(cmdPattern, commandStr)
+
+            if match is not None:
+                parsedCommand.commandType = PatternToCommandType[cmdPattern]
+                break
 
         return parsedCommand
 
@@ -181,13 +209,30 @@ class CommandParser:
 
     def _parsePhasersCommand(self, parsedCommand: ParsedCommand) -> ParsedCommand:
         """
-        Retrieve the amount to fire
+        Retrieve the Phaser amount to fire and optional 'no' flag to leave
+        shields lowered after firing.
+
         Args:
             parsedCommand:  Command to update
 
         Returns: The updated command
         """
-        parsedCommand.phaserAmountToFire = self._getSingleIntegerValue(self._commandStr, errorMessage='Bad phaser power value')
+        splitCmd: List[str] = self._commandStr.strip().split()
+        if len(splitCmd) < 2 or len(splitCmd) > 3:
+            raise InvalidCommandValueException(message='Bad Phaser power value')
+
+        try:
+            parsedCommand.phaserAmountToFire = int(splitCmd[1])
+        except ValueError:
+            raise InvalidCommandValueException(message='Bad Phaser power value')
+
+        if len(splitCmd) == 3:
+            shieldOption: str = splitCmd[2]
+            if shieldOption == 'no' or shieldOption == 'n':
+                parsedCommand.raiseShieldsAfterPhasers = False
+            else:
+                raise InvalidCommandValueException(message=f'Invalid Phaser option: {shieldOption}')
+
         return parsedCommand
 
     def _parsePhotonsCommand(self, parsedCommand: ParsedCommand) -> ParsedCommand:
@@ -220,27 +265,6 @@ class CommandParser:
 
         return parsedCommand
 
-    def _matchCommand(self, commandStr: str) -> ParsedCommand:
-        """
-        Loop through the regular expression dictionary attempting to find a match
-        Args:
-            commandStr: The full captured command text
-
-        Returns:  The parsed command with the correct command type or a pass through exception
-        """
-
-        parsedCommand: ParsedCommand = ParsedCommand(commandType=CommandType.NoCommand)
-
-        for pattern in PatternToCommandType.keys():
-            cmdPattern: CommandPattern    = pattern
-            match:      regExMatch | None = regExSearch(cmdPattern, commandStr)
-
-            if match is not None:
-                parsedCommand.commandType = PatternToCommandType[cmdPattern]
-                break
-
-        return parsedCommand
-
     def _getSingleIntegerValue(self, commandStr: str, errorMessage: str) -> int:
 
         try:
@@ -252,6 +276,61 @@ class CommandParser:
             raise InvalidCommandValueException(message=errorMessage)
 
         return integerValue
+
+    def _parseFreeze(self, rawCommandStr: str, parsedCommand: ParsedCommand):
+        """
+        Parses optional freeze file name from 'freeze [name]'.
+
+        Args:
+            rawCommandStr: Original command string (preserves file name casing)
+            parsedCommand: ParsedCommand to populate with saveFileName
+        """
+        parsedCommand.saveFileName = self._parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: freeze [name]')
+
+    def _parseFrozen(self, rawCommandStr: str, parsedCommand: ParsedCommand):
+        """
+        Parses optional freeze file name from 'frozen [name]'.
+
+        Args:
+            rawCommandStr: Original command string (preserves file name casing)
+            parsedCommand: ParsedCommand to populate with saveFileName
+        """
+        parsedCommand.saveFileName = self._parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: frozen [name]')
+
+    def _parseSaveFileName(self, rawCommandStr: str, usage: str) -> str:
+        """
+        Extracts and validates an optional freeze file name from a command string.
+
+        Args:
+            rawCommandStr: Original command string (preserves file name casing)
+            usage:         Usage message to raise if extra arguments are provided
+
+        Returns:
+            Validated freeze file name, or empty string if omitted
+        """
+
+        splitCmd: List[str] = rawCommandStr.strip().split()
+        if len(splitCmd) > 2:
+            raise InvalidCommandValueException(message=usage)
+
+        if len(splitCmd) == 2:
+            saveName: str = splitCmd[1]
+            if self._isValidFreezeFileName(fileName=saveName) is False:
+                raise InvalidCommandValueException(message=f'Invalid save name: {saveName}')
+            return saveName
+
+        return ''
+
+    def _isValidFreezeFileName(self, fileName: str) -> bool:
+        """
+        Guards against path traversal and subdirectories in the freeze file name
+        (such as freeze ../../foo or freeze sub/dir), ensuring .trk files can only
+        be written to or read from $HOME/.config/pytrek/ rather than arbitrary
+        filesystem paths.
+        """
+        if '/' in fileName or '\\' in fileName or '..' in fileName:
+            return False
+        return True
 
     def _parseManualMoveSubcommand(self, splitCmd: List[str]) -> ManualMoveData:
         """

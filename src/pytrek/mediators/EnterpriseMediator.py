@@ -1,4 +1,5 @@
 
+from typing import List
 from typing import cast
 from typing import Callable
 from typing import Optional
@@ -27,7 +28,13 @@ from pytrek.commandparser.InvalidCommandValueException import InvalidCommandValu
 
 from pytrek.engine.ArcadePoint import ArcadePoint
 from pytrek.engine.DirectionData import DirectionData
+from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.ShipCondition import ShipCondition
+from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceStatus import DeviceStatus
+from pytrek.engine.devices.DeviceType import DeviceType
+
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 
 from pytrek.gui.UITypes import WarpTravelCallbackV2
 
@@ -84,9 +91,10 @@ class EnterpriseMediator(MissesMediator):
         self._impulseCompleteCallback: Optional[ImpulseCompleteCallback] = None
         self._warpEffectSection:       WarpEffectSection                 = cast(WarpEffectSection,    None)   # noqa
 
-        self.logger:                  Logger       = getLogger(__name__)
-        self._soundMachine:           SoundMachine = SoundMachine()
-        self._warpSpeed:              float        = 0.0
+        self.logger:                  Logger        = getLogger(__name__)
+        self._soundMachine:           SoundMachine  = SoundMachine()
+        self._deviceManager:          DeviceManager = DeviceManager()
+        self._warpSpeed:              float         = 0.0
 
         self._destinationQuadrantsCoordinates: Coordinates  = cast(Coordinates, None)   # noqa
         self._destinationSectorCoordinates:    Coordinates  = cast(Coordinates, None)   # noqa
@@ -182,6 +190,11 @@ class EnterpriseMediator(MissesMediator):
             enterpriseCoordinates:  Then enterprise sector coordinates
             targetCoordinates:      Where the player indicated we were moving
         """
+        if self._deviceManager.isDamaged(DeviceType.ImpulseEngines) is True:
+            self._messageConsole.displayMessage('Impulse engines are damaged.', messageType=ConsoleMessageType.Warning)
+            self._soundMachine.playSound(SoundType.UnableToComply)
+            return
+
         self._prepareInQuadrantMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
         self._gameEngine.impulse(newCoordinates=targetCoordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
         self._finishInQuadrantMove(quadrant=quadrant)
@@ -282,7 +295,37 @@ class EnterpriseMediator(MissesMediator):
         quadrant.enterprise.inMotion   = True
 
         self._gameEngine.impulse(newCoordinates=directionData.coordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
+        self._applyCollisionDamage()
         self._soundMachine.playSound(SoundType.EnterpriseBlocked)
+
+    def _applyCollisionDamage(self):
+        """
+        Applies SST2K collision / ramming damage to random ship devices and
+        knocks shields down if they were up.
+        """
+        shieldsWereUp: bool                    = self._deviceManager.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up
+        collisionHits: List[CriticalHitDamage] = self._intelligence.computeCollisionDamage(
+            opTime=self._gameState.opTime,
+            playerType=self._gameState.playerType
+        )
+        damagedNames: List[str] = []
+        for collisionHit in collisionHits:
+            self._deviceManager.incrementDeviceDamage(
+                deviceType=collisionHit.deviceType,
+                extraDamage=collisionHit.extraDamage
+            )
+            damagedNames.append(str(collisionHit.deviceType))
+
+        if len(damagedNames) > 0:
+            damagedSummary: str = ' and '.join(damagedNames)
+            self._messageConsole.displayMessage(
+                f'***COLLISION DAMAGE-- {damagedSummary} damaged.',
+                messageType=ConsoleMessageType.Warning
+            )
+
+        if shieldsWereUp is True:
+            self._deviceManager.setDeviceStatus(deviceType=DeviceType.Shields, deviceStatus=DeviceStatus.Down)
+            self._messageConsole.displayMessage('***Shields knocked down.', messageType=ConsoleMessageType.Warning)
 
     def _doWeHaveLineOfSight(self, quadrant: Quadrant, startingPoint: ArcadePoint, endPoint: ArcadePoint) -> LineOfSightResponse:
         """

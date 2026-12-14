@@ -68,13 +68,13 @@ class GalaxyViewMediator(metaclass=SingletonV3):
 
         self._drawAxisLabels()
 
-        for y in range(GALAXY_ROWS):
-            for x in range(GALAXY_COLUMNS):
+        for y in range(1, GALAXY_ROWS + 1):
+            for x in range(1, GALAXY_COLUMNS + 1):
                 coordinates: Coordinates = Coordinates(x=x, y=y)
                 quadrant: Quadrant = self._galaxy.getQuadrant(quadrantCoordinates=coordinates)
 
                 if quadrant.scanned:
-                    quadrantContents: Text = self._quadrantGrid[y][x]
+                    quadrantContents: Text = self._quadrantGrid[y - 1][x - 1]
                     if centerCoordinates == coordinates:
                         quadrantContents.text = 'E'
                     else:
@@ -93,7 +93,7 @@ class GalaxyViewMediator(metaclass=SingletonV3):
 
     def _drawAxisLabels(self):
         """
-        Draws the 0..7 column and row labels in the top and left gutters of the Galaxy Chart.
+        Draws the 1..8 column and row labels in the top and left gutters of the Galaxy Chart.
         """
         for axisLabel in self._axisLabels:
             axisLabel.draw()
@@ -111,7 +111,7 @@ class GalaxyViewMediator(metaclass=SingletonV3):
 
     def _initializeAxisLabels(self) -> List[Text]:
         """
-        One time initialization of cached 0..7 column (top gutter) and row (left gutter) labels.
+        One time initialization of cached 1..8 column (top gutter) and row (left gutter) labels.
         """
         axisLabels: List[Text] = []
 
@@ -120,7 +120,7 @@ class GalaxyViewMediator(metaclass=SingletonV3):
             columnLabelX: float = float(GALAXY_GRID_GUTTER + (col * GALAXY_CELL_SIZE) + HALF_GALAXY_CELL_SIZE)
             axisLabels.append(
                 Text(
-                    text=str(col),
+                    text=str(col + 1),
                     x=columnLabelX,
                     y=columnLabelY,
                     color=color.YELLOW,
@@ -136,7 +136,7 @@ class GalaxyViewMediator(metaclass=SingletonV3):
             rowLabelY:   float = float(QUADRANT_Y_ADJUSTMENT + (adjustedRow * GALAXY_CELL_SIZE) + HALF_GALAXY_CELL_SIZE)
             axisLabels.append(
                 Text(
-                    text=str(row),
+                    text=str(row + 1),
                     x=rowLabelX,
                     y=rowLabelY,
                     color=color.YELLOW,
@@ -192,8 +192,8 @@ class GalaxyViewMediator(metaclass=SingletonV3):
         """
         Computes the center screen point for a quadrant cell inside the 8x8 Galaxy Chart grid.
         """
-        adjustedRow: int   = (GALAXY_ROWS - coordinates.y) - 1
-        cellCenterX: float = float(GALAXY_GRID_GUTTER + (coordinates.x * GALAXY_CELL_SIZE) + HALF_GALAXY_CELL_SIZE)
+        adjustedRow: int   = GALAXY_ROWS - coordinates.y
+        cellCenterX: float = float(GALAXY_GRID_GUTTER + ((coordinates.x - 1) * GALAXY_CELL_SIZE) + HALF_GALAXY_CELL_SIZE)
         cellCenterY: float = float(QUADRANT_Y_ADJUSTMENT + (adjustedRow * GALAXY_CELL_SIZE) + HALF_GALAXY_CELL_SIZE)
 
         return ArcadePoint(x=cellCenterX, y=cellCenterY)
@@ -206,9 +206,9 @@ class GalaxyViewMediator(metaclass=SingletonV3):
         """
         quadrantGrid: GALAXY_GRID = GALAXY_GRID([])
 
-        for y in range(GALAXY_ROWS):
+        for y in range(1, GALAXY_ROWS + 1):
             row: QUADRANT_SECTORS = QUADRANT_SECTORS([])
-            for x in range(GALAXY_COLUMNS):
+            for x in range(1, GALAXY_COLUMNS + 1):
                 coordinates: Coordinates = Coordinates(x=x, y=y)
                 arcadePoint: ArcadePoint = self._galaxyCellCenter(coordinates=coordinates)
 

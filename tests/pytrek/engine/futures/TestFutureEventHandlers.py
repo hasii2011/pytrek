@@ -7,6 +7,9 @@ from pytrek.GameState import GameState
 from pytrek.engine.Computer import Computer
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
+from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceStatus import DeviceStatus
+from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.futures.EventEngine import EventEngine
 from pytrek.engine.futures.FutureEvent import FutureEvent
 from pytrek.engine.futures.FutureEventType import FutureEventType
@@ -20,6 +23,9 @@ from pytrek.mediators.GalaxyMediator import GalaxyMediator
 from pytrek.mediators.QuadrantMediator import QuadrantMediator
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import DeviceManagerState
+from pytrek.model.FrozenStates import EventEngineState
+from pytrek.model.FrozenStates import GameEngineState
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
 from pytrek.model.SectorType import SectorType
@@ -29,10 +35,6 @@ from pytrek.settings.GameSettings import GameSettings
 from tests.ProjectTestBase import ProjectTestBase
 
 from pytrek.engine.futures.FutureEventHandlers import FutureEventHandlers
-
-
-MAX_LOOPS: int = 128
-
 
 class TestFutureEventHandlers(ProjectTestBase):
     """
@@ -121,58 +123,35 @@ class TestFutureEventHandlers(ProjectTestBase):
         """
         Destroy all the StarBases and then try one more time
         """
-
         self.logger.debug(f'Before starbase count: {self._gameState.starBaseCount}')
-        quadrant:    Quadrant           = self._getATestEventQuadrant()
-        coordinates: Coordinates | None = quadrant.coordinates
 
-        self.logger.debug(f'After starbase count: {self._gameState.starBaseCount}')
-
-        fEvent:   FutureEvent = FutureEvent()
-
-        fEvent.type                = FutureEventType.SUPER_NOVA
-        fEvent.starDate            = self._gameState.starDate
-        fEvent.quadrantCoordinates = coordinates
-
-        gameState:         GameState = self._gameState
-        maxSearches:       int       = 0
-        saveStarBaseCount: int       = self._gameState.starBaseCount
+        saveStarBaseCount: int         = self._gameState.starBaseCount
+        gameState:         GameState   = self._gameState
+        fEvent:            FutureEvent = FutureEvent(type=FutureEventType.SUPER_NOVA, starDate=self._gameState.starDate)
 
         while self._gameState.starBaseCount > 0:
-            if maxSearches > MAX_LOOPS:
-                break
-            if coordinates is None:
-                self.logger.warning(f'Random starbase search failed try again')
-                coordinates = self._galaxy.getStarBaseCoordinates()
-                maxSearches += 1
-                continue
-            else:
-                fEvent.quadrantCoordinates = coordinates
-                self._eventHandlers.superNovaEventHandler(futureEvent=fEvent)
+            coordinates: Coordinates | None = self._galaxy.getStarBaseCoordinates()
+            self.assertIsNotNone(coordinates, 'Expected a remaining StarBase in the galaxy')
+            assert coordinates is not None
 
-                counts: str = (
-                    f'{coordinates=} '
-                    f'remainingKlingons={gameState.remainingKlingons} '
-                    f'remainingCommanders={gameState.remainingCommanders} '
-                    f'remainingSuperCommanders={gameState.remainingSuperCommanders} '
-                    f'starBaseCount={gameState.starBaseCount}'
-                )
-                self.logger.info(counts)
-                coordinates = self._galaxy.getStarBaseCoordinates()
-                maxSearches += 1
-
-        if maxSearches < MAX_LOOPS:
-            self.assertEqual(0, self._gameState.starBaseCount, 'Did not destroy all StarBases')
-
-            coordinates                = self._intelligence.generateQuadrantCoordinates()
-            fEvent.type                = FutureEventType.SUPER_NOVA
-            fEvent.starDate            = self._gameState.starDate
             fEvent.quadrantCoordinates = coordinates
-
             self._eventHandlers.superNovaEventHandler(futureEvent=fEvent)
-            self.assertEqual(0, self._gameState.starBaseCount, 'Should be zero all StarBases destroyed')
-        else:
-            self.logger.warning(f'Too many starbase searches;  testSuperNovaEventStarBaseDestroyedNeverNegative did not run')
+
+            counts: str = (
+                f'{coordinates=} '
+                f'remainingKlingons={gameState.remainingKlingons} '
+                f'remainingCommanders={gameState.remainingCommanders} '
+                f'remainingSuperCommanders={gameState.remainingSuperCommanders} '
+                f'starBaseCount={gameState.starBaseCount}'
+            )
+            self.logger.info(counts)
+
+        self.assertEqual(0, self._gameState.starBaseCount, 'Did not destroy all StarBases')
+        self.assertIsNone(self._galaxy.getStarBaseCoordinates(), 'Expected no remaining StarBases in the galaxy')
+
+        fEvent.quadrantCoordinates = self._intelligence.generateQuadrantCoordinates()
+        self._eventHandlers.superNovaEventHandler(futureEvent=fEvent)
+        self.assertEqual(0, self._gameState.starBaseCount, 'Should be zero all StarBases destroyed')
 
         self._gameState.starBaseCount = saveStarBaseCount
 
@@ -223,7 +202,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         COMMANDER_DESTROYS_BASE.
         """
         self._clearAllCommanders()
-        enterpriseCoords: Coordinates = Coordinates(x=0, y=0)
+        enterpriseCoords: Coordinates = Coordinates(x=4, y=4)
         sourceCoords:     Coordinates = Coordinates(x=1, y=1)
         targetCoords:     Coordinates = Coordinates(x=2, y=2)
 
@@ -262,7 +241,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         out of the Enterprise quadrant to attack a distant StarBase.
         """
         self._clearAllCommanders()
-        enterpriseCoords: Coordinates = Coordinates(x=0, y=0)
+        enterpriseCoords: Coordinates = Coordinates(x=1, y=1)
         targetCoords:     Coordinates = Coordinates(x=3, y=3)
 
         self._gameState.currentQuadrantCoordinates = enterpriseCoords
@@ -351,6 +330,46 @@ class TestFutureEventHandlers(ProjectTestBase):
         self.assertEqual(beforeStarBases - 1, self._gameState.starBaseCount, 'StarBase count should decrement by 1')
         self.assertEqual(SectorType.EMPTY, targetQuadrant.getSector(starBaseCoords).type, 'Destroyed StarBase sector should be EMPTY')
         self.assertEqual(0.0, self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE).starDate, 'Destroy event must be unscheduled')
+
+    def testFreezeAndThawDeviceManagerEventEngineAndGameEngine(self):
+        """
+        Verify DeviceManager, EventEngine (with callback re-attachment), and
+        GameEngine real-time clock survive freezeState/thawState round-trips.
+        """
+        deviceManager: DeviceManager = DeviceManager()
+        deviceManager.setDeviceDamage(DeviceType.WarpEngines, 4.5)
+        deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Damaged)
+        savedDevices: DeviceManagerState = deviceManager.freezeState()
+
+        self._gameEngine.updateRealTimeClock(deltaTime=12.5)
+        savedEngine: GameEngineState = self._gameEngine.freezeState()
+
+        targetCoords: Coordinates = Coordinates(x=2, y=3)
+        scheduledEvent: FutureEvent = FutureEvent(
+            type=FutureEventType.COMMANDER_DESTROYS_BASE,
+            starDate=self._gameState.starDate + 5.0,
+            quadrantCoordinates=targetCoords,
+            schedulable=True
+        )
+        self._eventEngine.scheduleEvent(scheduledEvent)
+        savedEvents: EventEngineState = self._eventEngine.freezeState()
+
+        # Mutate in-place, then thaw
+        deviceManager.setDeviceDamage(DeviceType.WarpEngines, 0.0)
+        deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Up)
+        deviceManager.thawState(deviceData=savedDevices)
+        self.assertAlmostEqual(4.5, deviceManager.getDeviceDamage(DeviceType.WarpEngines))
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.WarpEngines))
+
+        self._gameEngine.updateRealTimeClock(deltaTime=100.0)
+        self._gameEngine.thawState(engineData=savedEngine)
+        self.assertAlmostEqual(12.5, self._gameEngine.gameClock)
+
+        self._eventEngine.unScheduleEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
+        self._eventEngine.thawState(eventData=savedEvents)
+        reloadedEvent: FutureEvent = self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
+        self.assertEqual(targetCoords, reloadedEvent.quadrantCoordinates)
+        self.assertIsNotNone(reloadedEvent.callback)
 
     def _clearAllCommanders(self):
         for quadrantRow in self._galaxy.quadrants:

@@ -170,10 +170,6 @@ class AppTestShooting(View):
         self._enterprise = self._gameState.enterprise
         self._quadrant   = self._galaxy.currentQuadrant
 
-        self._quadrant.klingonCount        = 0
-        self._quadrant.commanderCount      = 0
-        self._quadrant.superCommanderCount = 0
-
         currentSectorCoordinates: Coordinates = self._intelligence.generateSectorCoordinates()
 
         self._gameState.currentQuadrantCoordinates = self._galaxy.currentQuadrant.coordinates

@@ -37,7 +37,7 @@ class BaseMediator:
         self._computer:           Computer  = Computer()
         self._gameState:          GameState = GameState()
 
-    def _pointAtTarget(self, shooter: Sprite, target: GamePiece, rotationAngle: int = 125):
+    def _pointAtTarget(self, shooter: Sprite, target: GamePiece, rotationAngle: int = 270):
 
         currentPoint:     ArcadePoint = ArcadePoint(x=shooter.center_x, y=shooter.center_y)
         destinationPoint: ArcadePoint = ArcadePoint(x=target.center_x,  y=target.center_y)

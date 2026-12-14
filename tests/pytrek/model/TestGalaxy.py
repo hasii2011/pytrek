@@ -12,6 +12,7 @@ from pytrek.settings.GameSettings import GameSettings
 from pytrek.GameState import GameState
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import GalaxyState
 from pytrek.model.Quadrant import Quadrant
 from pytrek.model.Galaxy import Galaxy
 
@@ -92,8 +93,8 @@ class TestGalaxy(ProjectTestBase):
         totalPlacedCommanders:      int = 0
         totalPlacedSuperCommanders: int = 0
 
-        for rowIdx in range(GALAXY_ROWS):
-            for colIdx in range(GALAXY_COLUMNS):
+        for rowIdx in range(1, GALAXY_ROWS + 1):
+            for colIdx in range(1, GALAXY_COLUMNS + 1):
                 coords:       Coordinates = Coordinates(x=colIdx, y=rowIdx)
                 quadrant:     Quadrant    = self._galaxy.getQuadrant(quadrantCoordinates=coords)
                 totalEnemies: int         = (
@@ -116,6 +117,49 @@ class TestGalaxy(ProjectTestBase):
         self.assertEqual(self._gameState.remainingKlingons, totalPlacedKlingons)
         self.assertEqual(self._gameState.remainingCommanders, totalPlacedCommanders)
         self.assertEqual(self._gameState.remainingSuperCommanders, totalPlacedSuperCommanders)
+
+    def testFreezeAndThawStateRoundTrip(self):
+
+        savedCurrentCoords: Coordinates = self._galaxy.currentQuadrant.coordinates
+        savedKlingons:      int         = self._galaxy.currentQuadrant.klingonCount
+        savedData:          GalaxyState = self._galaxy.freezeState()
+
+        self.resetSingletons()
+        GameSettings()
+        GameState()
+        reloadedGalaxy: Galaxy = Galaxy()
+        reloadedGalaxy.thawState(galaxyData=savedData)
+
+        self.assertEqual(savedCurrentCoords, reloadedGalaxy.currentQuadrant.coordinates)
+        self.assertEqual(savedKlingons, reloadedGalaxy.currentQuadrant.klingonCount)
+
+    def testFindNearestStarBaseReturnsNoneWhenEmpty(self):
+        """
+        Verifies findNearestStarBase returns None when no starbases remain in
+        the galaxy.
+        """
+        for quadrantRow in self._galaxy.quadrants:
+            for quadrant in quadrantRow:
+                quadrant.removeStarBase()
+
+        self.assertIsNone(self._galaxy.findNearestStarBase(origin=Coordinates(x=1, y=1)))
+
+    def testFindNearestStarBaseSelectsClosest(self):
+        """
+        Verifies findNearestStarBase returns the closest starbase quadrant.
+        """
+        for quadrantRow in self._galaxy.quadrants:
+            for quadrant in quadrantRow:
+                quadrant.removeStarBase()
+
+        farBaseCoords:  Coordinates = Coordinates(x=8, y=8)
+        nearBaseCoords: Coordinates = Coordinates(x=2, y=3)
+        self._galaxy.getQuadrant(farBaseCoords).addStarBase()
+        self._galaxy.getQuadrant(nearBaseCoords).addStarBase()
+
+        nearestQuadrant: Quadrant | None = self._galaxy.findNearestStarBase(origin=Coordinates(x=1, y=1))
+        assert nearestQuadrant is not None, 'Should find nearest starbase'
+        self.assertEqual(nearBaseCoords, nearestQuadrant.coordinates)
 
 
 def suite() -> TestSuite:

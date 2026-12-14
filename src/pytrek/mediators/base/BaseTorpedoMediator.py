@@ -17,10 +17,15 @@ from pytrek.SoundMachine import SoundMachine
 from pytrek.SoundMachine import SoundType
 
 from pytrek.engine.ArcadePoint import ArcadePoint
+from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.ShieldHitData import ShieldHitData
 from pytrek.engine.ShipCondition import ShipCondition
 
 from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceStatus import DeviceStatus
+from pytrek.engine.devices.DeviceType import DeviceType
+
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 
 from pytrek.gui.gamepieces.base.BaseEnemy import BaseEnemy
 from pytrek.gui.gamepieces.base.BaseEnemy import EnemyId
@@ -342,25 +347,31 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
                 # sys.exit()
                 pass
 
-        # damagedDeviceType: DeviceType = self._intelligence.fryDevice(shieldHitData.degradedTorpedoHitValue)
-        # if damagedDeviceType is not None:
-        #     self.messageConsole.addText(f"Device: {damagedDeviceType} damaged")
-        #
-        # if damagedDeviceType == DeviceType.Shields:
-        #     self.messageConsole.addText("Shield energy transferred to Enterprise")
-        #     self.statistics.energy += self.statistics.shieldEnergy
-        #     self.statistics.shieldEnergy = 0
-
     def _computeDamage(self, quadrant: Quadrant, shooter: BaseEnemy):
+        """
+        Resolves incoming enemy attack damage against the Enterprise.
 
-        if self._gameState.shipCondition == ShipCondition.Docked:
-            self._messageConsole.displayMessage('Starbase shields project the Enterprise. No damage')
+        While docked, standard enemy disruptor attacks are blocked by starbase
+        shields (hitValue == 0.0). If an enemy's random draw triggers a rare
+        photon torpedo, starbase-boosted shields absorb part of the hit and the
+        Enterprise is blasted out of dock.
+        """
+
+        hitValue: float = self._gameEngine.computeEnemyAttackHit(
+            shooter=cast(Enemy, shooter),
+            targetPosition=quadrant.enterpriseCoordinates
+        )
+        if hitValue <= 0.0:
+            if self._gameState.shipCondition == ShipCondition.Docked:
+                self._messageConsole.displayMessage('Starbase shields protect the Enterprise. No damage')
         else:
-            hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=cast(Enemy, shooter),
-                                                                     targetPosition=quadrant.enterpriseCoordinates)
-
             self._baseTorpedoMediatorLogger.info(f'Original Hit Value: {hitValue:.4f} {shooter=}')
-            shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=hitValue, currentShieldPower=self._gameState.shieldEnergy)
+            wasDocked: bool = self._gameState.shipCondition == ShipCondition.Docked
+
+            shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(
+                torpedoHit=hitValue,
+                currentShieldPower=self._gameState.shieldEnergy
+            )
 
             self._baseTorpedoMediatorLogger.info(f'{shieldHitData=}')
             shieldAbsorptionValue:   float = shieldHitData.shieldAbsorptionValue
@@ -369,13 +380,50 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
             self._soundMachine.playSound(SoundType.ShieldHit)
             self._gameEngine.degradeShields(shieldAbsorptionValue)
 
+            if wasDocked is True:
+                self._gameState.shipCondition = ShipCondition.Red
+                self._messageConsole.displayMessage(
+                    '***Enterprise blasted out of dock!',
+                    messageType=ConsoleMessageType.Warning
+                )
+
             shieldPercentage: int = round((self._gameState.shieldEnergy / self._gameSettings.defaultFullShields) * 100)
             if degradedTorpedoHitValue > 0.0:
                 shieldMsg: str = f'Shields at {shieldPercentage} percent.  Enterprise energy degraded by: {degradedTorpedoHitValue:.2f}'
                 self._messageConsole.displayMessage(shieldMsg)
+                self._applyCriticalHitDamage(hitValue=degradedTorpedoHitValue)
                 self._gameEngine.degradeEnergyLevel(degradedTorpedoHitValue)
             else:
                 self._messageConsole.displayMessage(f'Shields absorbed attack.  Shields at {shieldPercentage} percent.')
+
+    def _applyCriticalHitDamage(self, hitValue: float):
+        """
+        Applies SST2K critical-hit device damage for enemy hits that penetrated shields,
+        announcing damaged devices and knocking down shields if Shields are damaged.
+        """
+        criticalHits: List[CriticalHitDamage] = self._intelligence.computeCriticalHitDamage(
+            hitValue=hitValue,
+            playerType=self._gameState.playerType
+        )
+        if len(criticalHits) == 0:
+            return
+
+        shieldsWereUp: bool      = self._devices.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up
+        damagedNames:  List[str] = []
+
+        for criticalHit in criticalHits:
+            self._devices.incrementDeviceDamage(deviceType=criticalHit.deviceType, extraDamage=criticalHit.extraDamage)
+            damagedNames.append(str(criticalHit.deviceType))
+
+        damagedSummary: str = ' and '.join(damagedNames)
+        self._messageConsole.displayMessage(
+            f'***CRITICAL HIT-- {damagedSummary} damaged.',
+            messageType=ConsoleMessageType.Warning
+        )
+
+        if self._devices.isDamaged(DeviceType.Shields) is True and shieldsWereUp is True:
+            self._devices.setDeviceStatus(deviceType=DeviceType.Shields, deviceStatus=DeviceStatus.Down)
+            self._messageConsole.displayMessage('***Shields knocked down.', messageType=ConsoleMessageType.Warning)
 
     def _pointAtEnterprise(self, enemy: Enemy, enterprise: Enterprise, rotationAngle: int = 125):
 

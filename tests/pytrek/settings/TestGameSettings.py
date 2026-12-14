@@ -230,7 +230,7 @@ class TestGameSettings(ProjectTestBase):
         gameSettings: GameSettings = GameSettings()
 
         self.assertFalse(gameSettings.manualPlaceShipInQuadrant,                  'Manual ship placement should be off')
-        self.assertEqual(Coordinates(0, 0), gameSettings.manualSectorCoordinates, 'These are wrong')
+        self.assertEqual(Coordinates(1, 1), gameSettings.manualSectorCoordinates, 'These are wrong')
 
         self.assertFalse(gameSettings.addCommanders,         'addCommanders should be off')
         self.assertFalse(gameSettings.addKlingons,           'addKlingons should be off')
@@ -243,7 +243,7 @@ class TestGameSettings(ProjectTestBase):
         gameSettings: GameSettings = GameSettings()
         gameSettings.manualSectorCoordinates = Coordinates(3, 3)
         self.assertEqual(Coordinates(3, 3), gameSettings.manualSectorCoordinates, 'Debug Setting Manual Coordinates is wrong')
-        gameSettings.manualSectorCoordinates = Coordinates(0, 0)
+        gameSettings.manualSectorCoordinates = Coordinates(1, 1)
 
     def testSetManualCommanderCount(self):
         gameSettings: GameSettings = GameSettings()

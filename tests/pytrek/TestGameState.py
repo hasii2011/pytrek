@@ -1,6 +1,5 @@
 
-from typing import Any
-from typing import Dict
+from typing import cast
 
 from json import dumps as jsonDumps
 from json import loads as jsonLoads
@@ -10,14 +9,17 @@ from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
 from pytrek.Constants import DEPLETED_ENEMIES_REMAINING_TIME
+from pytrek.Constants import FREEZE_FILE_SUFFIX
 from pytrek.engine.ShipCondition import ShipCondition
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import MissionState
 
 from tests.ProjectTestBase import ProjectTestBase
 
+from pytrek.GameState import GAME_STATE_FILE_NAME
 from pytrek.GameState import GameState
 
 
@@ -28,11 +30,15 @@ TEST_GAME_STATE: str = """
     "inTime": 512.0,
     "opTime": 0.0,
     "starDate": 20797,
+    "initialGameTime": 512.0,
     "remainingGameTime": 512.0,
+    "remainingResources": 82432.0,
     "remainingKlingons": 78,
     "remainingCommanders": 15,
     "remainingSuperCommanders": 8,
     "torpedoCount": 8888,
+    "warpFactor": 5,
+    "baseAttackUnderway": false,
     "shipCondition": "Docked",
     "playerType": "Emeritus",
     "gameType": "Short",
@@ -45,7 +51,8 @@ TEST_GAME_STATE: str = """
         "y": 7
     },
     "starBaseCount": 4,
-    "planetCount": 10
+    "planetCount": 10,
+    "helpCalls": 0
 }
 """
 
@@ -98,12 +105,12 @@ class TestGameState(ProjectTestBase):
         gState.currentQuadrantCoordinates = Coordinates(4, 4)
         gState.currentSectorCoordinates   = Coordinates(9, 9)
 
-        gameStateJson: str = jsonDumps(gState.toJson(), indent=4)
+        gameStateJson: str = jsonDumps(gState.freezeState(), indent=4)
 
         self.logger.info(f'{gameStateJson}')
 
         self.logger.info('Decode JSON formatted Data')
-        gStateDict: Dict[str, Any] = jsonLoads(gameStateJson)
+        gStateDict: MissionState = cast(MissionState, jsonLoads(gameStateJson))
         self.logger.info(f'{gStateDict}')
 
         self.logger.info(f'{ShipCondition("Green")=}')
@@ -132,11 +139,11 @@ class TestGameState(ProjectTestBase):
 
         gState: GameState = GameState()
 
-        gStateDict: Dict[str, Any] = jsonLoads(TEST_GAME_STATE)
+        gStateDict: MissionState = cast(MissionState, jsonLoads(TEST_GAME_STATE))
 
         self.logger.info(f'{gStateDict}')
 
-        gState.fromDictionary(gStateDict)
+        gState.thawState(gStateDict)
 
         self.assertEqual(7777, gState.energy,       'Energy not restored')
         self.assertEqual(8888, gState.torpedoCount, 'Torpedo count not accurate')
@@ -183,6 +190,36 @@ class TestGameState(ProjectTestBase):
         gState.remainingKlingons = 0
         gState.recomputeRemainingGameTime()
         self.assertEqual(DEPLETED_ENEMIES_REMAINING_TIME, gState.remainingGameTime)
+
+    def testGetSaveFileNameDefaultAndNamed(self):
+
+        gState: GameState = GameState()
+
+        defaultPath: Path = gState.getSaveFileName()
+        self.assertEqual(GAME_STATE_FILE_NAME, defaultPath.name)
+
+        namedPath: Path = gState.getSaveFileName(saveName='MyCampaign')
+        self.assertEqual(f'MyCampaign{FREEZE_FILE_SUFFIX}', namedPath.name)
+
+        suffixedPath: Path = gState.getSaveFileName(saveName=f'MyCampaign{FREEZE_FILE_SUFFIX}')
+        self.assertEqual(f'MyCampaign{FREEZE_FILE_SUFFIX}', suffixedPath.name)
+
+    def testWarpFactorAndBaseAttackUnderwayRoundTrip(self):
+
+        gState: GameState = GameState()
+        gState.currentQuadrantCoordinates = Coordinates(2, 3)
+        gState.currentSectorCoordinates   = Coordinates(4, 5)
+        gState.warpFactor                 = 8
+        gState.baseAttackUnderway         = True
+
+        gStateDict: MissionState = gState.freezeState()
+
+        self.resetSingletons()
+        restoredState: GameState = GameState()
+        restoredState.thawState(gStateDict=gStateDict)
+
+        self.assertEqual(8, restoredState.warpFactor)
+        self.assertTrue(restoredState.baseAttackUnderway)
 
 
 def suite() -> TestSuite:
