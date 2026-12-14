@@ -165,6 +165,9 @@ class StatusConsoleSection(BaseSection):
             if isinstance(propertyValue, ShipCondition):
                 propertyStr = propertyValue.__str__()
                 baseTextColor = self._getStatusColor(shipCondition=propertyValue)
+            elif propertyName == 'remainingGameTime' and isinstance(propertyValue, float):
+                displayTime: float = max(0.0, propertyValue)
+                propertyStr = f'{displayTime:.1f}'
             elif isinstance(propertyValue, float):
                 propertyStr = f'{propertyValue:.0f}'
             elif isinstance(propertyValue, int):

@@ -153,18 +153,6 @@ class TestGameSettings(ProjectTestBase):
         self.assertTrue(self._settings.printKlingonPlacement, 'Should have changed to non-default')
         self._settings.printKlingonPlacement = saveSetting
 
-    def testMaxStarbaseSearches(self):
-        saveSetting: int = self._settings.maxStarbaseSearches
-        self._settings.maxStarbaseSearches = 42
-        self.assertEqual(42, self._settings.maxStarbaseSearches, 'Value did not change')
-        self._settings.maxStarbaseSearches = saveSetting
-
-    def testMaxCommanderSearches(self):
-        saveSetting: int = self._settings.maxCommanderSearches
-        self._settings.maxStarbaseSearches = 69
-        self.assertEqual(69, self._settings.maxStarbaseSearches, 'Value did not change')
-        self._settings.maxStarbaseSearches = saveSetting
-
     def testSuperNovaSchedulable(self):
         saveSetting: bool = self._settings.scheduleSuperNova
         self._settings.scheduleSuperNova = False
@@ -214,6 +202,8 @@ class TestGameSettings(ProjectTestBase):
 
         self.assertEqual(5000, gameSettings.initialEnergyLevel,              'Initial Energy default must have changed')
         self.assertEqual(2.0,  gameSettings.phaserFactor,                    'Should be a float')
+        self.assertEqual(0.15, gameSettings.lowEnergyThresholdRatio,         'Low energy threshold ratio default must be 0.15')
+        self.assertEqual(10.0, gameSettings.lowTimeThreshold,                'Low time threshold default must be 10.0')
 
     def testFactors(self):
         """
@@ -235,19 +225,6 @@ class TestGameSettings(ProjectTestBase):
         self.assertEqual(DEFAULT_LONE_COMMANDER_PROBABILITY,    gameSettings.loneCommanderProbability)
         self.assertEqual(DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER, gameSettings.superNovaIntervalMultiplier)
 
-    def testGetDeveloper(self):
-        gameSettings: GameSettings = GameSettings()
-
-        self.assertEqual(128,  gameSettings.maxStarbaseSearches)
-        self.assertEqual(128,   gameSettings.maxCommanderSearches)
-
-    def testSetDeveloper(self):
-        gameSettings: GameSettings = GameSettings()
-
-        gameSettings.maxStarbaseSearches = 500
-        self.assertEqual(500,  gameSettings.maxStarbaseSearches)
-        gameSettings.maxStarbaseSearches = 128
-
     def testGetDebug(self):
 
         gameSettings: GameSettings = GameSettings()
@@ -258,33 +235,35 @@ class TestGameSettings(ProjectTestBase):
         self.assertFalse(gameSettings.addCommanders,         'addCommanders should be off')
         self.assertFalse(gameSettings.addKlingons,           'addKlingons should be off')
         self.assertFalse(gameSettings.addPlanet,             'No extra planets')
+        self.assertFalse(gameSettings.testWinningGame,       'testWinningGame should be off')
+        self.assertFalse(gameSettings.testLosingGame,        'testLosingGame should be off')
         self.assertFalse(gameSettings.debugBaseEnemyTorpedo, 'We do not want debug on for enemy torpedoes')
 
-    def testSetDebug(self):
+    def testSetDebugManualSectorCoordinates(self):
         gameSettings: GameSettings = GameSettings()
         gameSettings.manualSectorCoordinates = Coordinates(3, 3)
         self.assertEqual(Coordinates(3, 3), gameSettings.manualSectorCoordinates, 'Debug Setting Manual Coordinates is wrong')
         gameSettings.manualSectorCoordinates = Coordinates(0, 0)
 
-    def testSetDebug2(self):
+    def testSetManualCommanderCount(self):
         gameSettings: GameSettings = GameSettings()
         gameSettings.commanderCount = 99
         self.assertEqual(99, gameSettings.commanderCount, 'Commander count is not correct')
         gameSettings.commanderCount = 1
 
-    def testSetDebug5(self):
+    def testSetDebugBaseEnemyTorpedoInterval(self):
         gameSettings: GameSettings = GameSettings()
         gameSettings.debugBaseEnemyTorpedoInterval = 6666
         self.assertEqual(6666, gameSettings.debugBaseEnemyTorpedoInterval, 'Temporarily evil')
         gameSettings.debugBaseEnemyTorpedoInterval = 20
 
-    def testSetDebug3(self):
+    def testSetDebugAddPlanet(self):
         gameSettings: GameSettings = GameSettings()
         gameSettings.addPlanet = True
         self.assertTrue(gameSettings.addPlanet, 'Temporarily True')
         gameSettings.addPlanet = False
 
-    def testSetDebug4(self):
+    def testSetDebugBaseEnemyTorpedo(self):
         gameSettings: GameSettings = GameSettings()
         gameSettings.debugBaseEnemyTorpedo = True
         self.assertTrue(gameSettings.debugBaseEnemyTorpedo, 'Temporarily True')

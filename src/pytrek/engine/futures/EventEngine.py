@@ -6,6 +6,7 @@ from logging import getLogger
 from logging import Logger
 
 from arcade import schedule as arcadeSchedule
+from arcade import unschedule as arcadeUnschedule
 
 from codeallybasic.SingletonV3 import SingletonV3
 
@@ -105,6 +106,12 @@ class EventEngine(metaclass=SingletonV3):
         """
         eventToFire: FutureEvent = self.getEvent(eventType=eventType)
         self._fireEvent(eventToFire=eventToFire)
+
+    def pause(self):
+        """
+        Pauses periodic event checking when the game has ended.
+        """
+        arcadeUnschedule(self._doEventChecking)
 
     def _doEventChecking(self, deltaTime: float):
         """

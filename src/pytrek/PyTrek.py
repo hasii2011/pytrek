@@ -51,6 +51,7 @@ from pytrek.commandparser.InvalidCommandValueException import InvalidCommandValu
 
 from pytrek.engine.Computer import Computer
 from pytrek.engine.GameEngine import GameEngine
+from pytrek.engine.GameOutcome import GameOutcome
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.futures.EventEngine import EventEngine
 from pytrek.gui.CommandInputSection import CommandInputSection
@@ -58,6 +59,7 @@ from pytrek.gui.CommandInputSection import CommandInputSection
 from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 from pytrek.gui.DeviceStatusSection import DeviceStatusSection
 from pytrek.gui.GalaxySection import GalaxySection
+from pytrek.gui.GameOverSection import GameOverSection
 from pytrek.gui.LongRangeSensorScanSection import LongRangeSensorScanSection
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 from pytrek.gui.MessageConsoleSection import MessageConsoleSection
@@ -81,7 +83,7 @@ MACOS_PERSISTENCE_KEY:  str = 'ApplePersistenceIgnoreState'
 NS_USER_DEFAULTS_CLASS: str = 'NSUserDefaults'
 
 
-class PyTrekV2(View):
+class PyTrek(View):
 
     def __init__(self):
 
@@ -124,6 +126,10 @@ class PyTrekV2(View):
         self._commandHandler:     CommandHandler = CommandHandler(view=self)
         self._commandHandler.enterpriseMediator  = self._enterpriseMediator
 
+        self._gameOver:        bool = False
+        self._lowEnergyWarned: bool = False
+        self._lowTimeWarned:   bool = False
+
     def on_draw(self):
         self.clear()
 
@@ -134,6 +140,7 @@ class PyTrekV2(View):
         self.longRangeSensorScanSection.enabled = False
         self.warpEffectSection.enabled = False
         self.deviceStatusSection.enabled = False
+        self.gameOverSection.enabled = False
 
         # Push our custom handler to intercept the window's close event
         self.window.push_handlers(on_close=self.onWindowClose)
@@ -142,6 +149,21 @@ class PyTrekV2(View):
         self._sectionManager.disable()
         # Remove the handler when this view is no longer active
         self.window.pop_handlers()
+
+    def on_update(self, delta_time: float):
+        if self._gameOver is False:
+            self._checkLowResourceWarnings()
+            outcome: GameOutcome = self._gameEngine.evaluateGameOutcome()
+            if outcome != GameOutcome.Active:
+                self._handleGameOver(outcome=outcome)
+
+    def onWindowClose(self) -> bool:
+        # 1. Perform your view-specific cleanup here
+
+        # 2. Return False/None to let the event propagate to the window's
+        # default handler, which will destroy the window and exit the app.
+        # (Returning True would consume the event and block the window from closing).
+        return False
 
     def _setupGame(self):
         """
@@ -205,6 +227,7 @@ class PyTrekV2(View):
 
         self.warpEffectSection:   WarpEffectSection   = WarpEffectSection(width=viewWidth, height=viewHeight)
         self.deviceStatusSection: DeviceStatusSection = DeviceStatusSection(enabled=False)
+        self.gameOverSection:     GameOverSection     = GameOverSection(width=viewWidth, height=viewHeight)
 
         #
         # Make the sections available
@@ -220,6 +243,7 @@ class PyTrekV2(View):
         self._sectionManager.add_section(self.longRangeSensorScanSection)
         self._sectionManager.add_section(self.warpEffectSection)
         self._sectionManager.add_section(self.deviceStatusSection)
+        self._sectionManager.add_section(self.gameOverSection)
 
     def _handleCommands(self, commandStr: str):
         try:
@@ -229,13 +253,42 @@ class PyTrekV2(View):
         except InvalidCommandValueException as e:
             self.messageConsoleSection.displayMessage(message=str(e), messageType=ConsoleMessageType.Warning)
 
-    def onWindowClose(self) -> bool:
-        # 1. Perform your view-specific cleanup here
+    def _checkLowResourceWarnings(self):
+        self._checkLowEnergyWarning()
+        self._checkLowTimeWarning()
 
-        # 2. Return False/None to let the event propagate to the window's
-        # default handler, which will destroy the window and exit the app.
-        # (Returning True would consume the event and block the window from closing).
-        return False
+    def _checkLowEnergyWarning(self):
+        lowEnergyThreshold: float = self._gameSettings.initialEnergyLevel * self._gameSettings.lowEnergyThresholdRatio
+        currentEnergy:      float = self._gameState.energy
+        if 0.0 < currentEnergy < lowEnergyThreshold:
+            if self._lowEnergyWarned is False:
+                self.messageConsoleSection.displayMessage(
+                    message='Lt. Uhura - "Captain, ship energy is critically low! Dock at a starbase to refuel."',
+                    messageType=ConsoleMessageType.Warning,
+                )
+                self._lowEnergyWarned = True
+        elif currentEnergy >= lowEnergyThreshold:
+            self._lowEnergyWarned = False
+
+    def _checkLowTimeWarning(self):
+        lowTimeThreshold: float = self._gameSettings.lowTimeThreshold
+        remainingTime:    float = self._gameState.remainingGameTime
+        if 0.0 < remainingTime < lowTimeThreshold:
+            if self._lowTimeWarned is False:
+                self.messageConsoleSection.displayMessage(
+                    message=f'Lt. Uhura - `Captain, Federation resources are running low! Less than {lowTimeThreshold:.0f} stardates remaining.`',
+                    messageType=ConsoleMessageType.Warning,
+                )
+                self._lowTimeWarned = True
+        elif remainingTime >= lowTimeThreshold:
+            self._lowTimeWarned = False
+
+    def _handleGameOver(self, outcome: GameOutcome):
+        self.logger.info(f'Game ended with outcome: {outcome}')
+        self._gameOver = True
+        self._eventEngine.pause()
+        self._commandInputSection.enabled = False
+        self.gameOverSection.showOutcome(outcome=outcome)
 
 
 def _disableMacOSPersistenceIgnoreState():
@@ -260,8 +313,8 @@ def _disableMacOSPersistenceIgnoreState():
 def main():
 
     _disableMacOSPersistenceIgnoreState()
-    arcadeWindow: Window   = Window(title=SCREEN_TITLE, width=SCREEN_WIDTH, height=SCREEN_HEIGHT, resizable=True)
-    game:         PyTrekV2 = PyTrekV2()
+    arcadeWindow: Window = Window(title=SCREEN_TITLE, width=SCREEN_WIDTH, height=SCREEN_HEIGHT, resizable=True)
+    game:         PyTrek = PyTrek()
 
     arcadeWindow.show_view(game)
 

@@ -31,9 +31,11 @@ type OptionalCoordinates = Coordinates | None
 
 # SST2K quadrant clumping (klumper) formula constants:
 #   klumper = min(MAXKLQUAD, 0.25 * skill * (9.0 - length) + 1.0)
-KLUMPER_SKILL_SCALE: float = 0.25
-KLUMPER_LENGTH_BASE: float = 9.0
-KLUMPER_OFFSET:      float = 1.0
+KLUMPER_SKILL_SCALE:         float = 0.25
+KLUMPER_LENGTH_BASE:         float = 9.0
+KLUMPER_OFFSET:              float = 1.0
+TEST_LOSING_GAME_TIME_LIMIT: float = 2.0
+TEST_WINNING_GAME_KLINGONS:  int   = 1
 
 
 class Galaxy(metaclass=SingletonV3):
@@ -149,25 +151,13 @@ class Galaxy(metaclass=SingletonV3):
         if gameSettings.collectKlingonQuadrantCoordinates is True:
             self._debugKlingonQuadrants: List[Coordinates] = []
 
-        if gameSettings.noKlingons is True:
-            self._gameState.remainingKlingons = 0
+        if gameSettings.testWinningGame is True:
+            self.__configureTestWinningGame()
         else:
-            self.__placeKlingonsInGalaxy()
-        if gameSettings.noCommanders is True:
-            self._gameState.remainingCommanders = 0
-        else:
-            self.__placeCommandersInGalaxy()
-        if gameSettings.noSuperCommanders is True:
-            self._gameState.remainingSuperCommanders = 0
-        else:
-            self.__placeSuperCommandersInGalaxy()
+            self.__placeStandardEnemies()
 
-        if (
-            gameSettings.noKlingons is True
-            or gameSettings.noCommanders is True
-            or gameSettings.noSuperCommanders is True
-        ):
-            self._gameState.syncRemainingResources()
+        if gameSettings.testLosingGame is True:
+            self.__configureTestLosingGame()
 
     def _createGalaxy(self):
 
@@ -337,3 +327,45 @@ class Galaxy(metaclass=SingletonV3):
             for x in range(GALAXY_COLUMNS):
                 quadrant: Quadrant = quadRow[x]
                 self.logger.debug(f'Quadrant({x},{y}) Klingon Count: {quadrant.klingonCount}')
+
+    def __configureTestWinningGame(self):
+        """
+        Places only a single Klingon in the galaxy for testing game victory.
+        """
+        self._gameState.remainingKlingons        = TEST_WINNING_GAME_KLINGONS
+        self._gameState.remainingCommanders      = 0
+        self._gameState.remainingSuperCommanders = 0
+        self.__placeKlingonsInGalaxy()
+        self._gameState.syncRemainingResources()
+
+    def __configureTestLosingGame(self):
+        """
+        Sets a minimal remaining game time for testing game defeat by time expiration.
+        """
+        self._gameState.remainingGameTime = TEST_LOSING_GAME_TIME_LIMIT
+        self._gameState.syncRemainingResources()
+
+    def __placeStandardEnemies(self):
+        """
+        Places Klingons, Commanders, and Super Commanders according to debug/standard settings.
+        """
+        gameSettings: GameSettings = self._gameSettings
+        if gameSettings.noKlingons is True:
+            self._gameState.remainingKlingons = 0
+        else:
+            self.__placeKlingonsInGalaxy()
+        if gameSettings.noCommanders is True:
+            self._gameState.remainingCommanders = 0
+        else:
+            self.__placeCommandersInGalaxy()
+        if gameSettings.noSuperCommanders is True:
+            self._gameState.remainingSuperCommanders = 0
+        else:
+            self.__placeSuperCommandersInGalaxy()
+
+        if (
+            gameSettings.noKlingons is True
+            or gameSettings.noCommanders is True
+            or gameSettings.noSuperCommanders is True
+        ):
+            self._gameState.syncRemainingResources()

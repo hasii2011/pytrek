@@ -14,6 +14,7 @@ from codeallybasic.SingletonV3 import SingletonV3
 from pytrek.engine.Computer import Computer
 from pytrek.engine.Direction import Direction
 from pytrek.engine.DirectionData import DirectionData
+from pytrek.engine.GameOutcome import GameOutcome
 from pytrek.engine.devices.DeviceStatus import DeviceStatus
 from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceManager import DeviceManager
@@ -611,6 +612,26 @@ class GameEngine(metaclass=SingletonV3):
 
         # TODO
         # self._gameState.lifeSupportReserves = self._gameSettings.initialLifeSupportReserves
+
+    def evaluateGameOutcome(self) -> GameOutcome:
+        """
+        Evaluates current game state to determine if the game is active or has reached
+        a terminal victory or defeat condition.
+        """
+        outcome:      GameOutcome = GameOutcome.Active
+        totalEnemies: int         = (
+            self._gameState.remainingKlingons
+            + self._gameState.remainingCommanders
+            + self._gameState.remainingSuperCommanders
+        )
+        if self._gameState.energy <= 0.0:
+            outcome = GameOutcome.OutOfEnergy
+        elif self._gameState.remainingGameTime <= 0.0:
+            outcome = GameOutcome.TimeExpired
+        elif totalEnemies == 0:
+            outcome = GameOutcome.Victory
+
+        return outcome
 
     def _computeCourse(self, start: Coordinates, end: Coordinates) -> float:
         """

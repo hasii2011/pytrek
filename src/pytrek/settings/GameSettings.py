@@ -52,7 +52,9 @@ SECTION_POWER: ValueDescriptions = ValueDescriptions(
         KeyName('initialTorpedoCount'):  ValueDescription(defaultValue='10',   deserializer=SecureConversions.secureInteger),
         KeyName('minimumImpulseEnergy'): ValueDescription(defaultValue='30',   deserializer=SecureConversions.secureInteger),
         KeyName('defaultWarpFactor'):    ValueDescription(defaultValue='5',    deserializer=SecureConversions.secureInteger),
-        KeyName('phaserFactor'):         ValueDescription(defaultValue='2.0',  deserializer=SecureConversions.secureFloat),
+        KeyName('phaserFactor'):            ValueDescription(defaultValue='2.0',  deserializer=SecureConversions.secureFloat),
+        KeyName('lowEnergyThresholdRatio'): ValueDescription(defaultValue='0.15', deserializer=SecureConversions.secureFloat),
+        KeyName('lowTimeThreshold'):        ValueDescription(defaultValue='10.0', deserializer=SecureConversions.secureFloat),
     }
 )
 
@@ -114,8 +116,6 @@ SECTION_SPEED_SETTINGS: ValueDescriptions = ValueDescriptions(
 
 SECTION_DEVELOPER: ValueDescriptions = ValueDescriptions(
     {
-        KeyName('maxStarbaseSearches'):  ValueDescription(defaultValue='128', deserializer=SecureConversions.secureInteger),
-        KeyName('maxCommanderSearches'): ValueDescription(defaultValue='128', deserializer=SecureConversions.secureInteger),
         KeyName('viewDimRGBA'):          ValueDescription(defaultValue=str(DEFAULT_DIM_RGB_VALUE), deserializer=PyTrekColor.deSerialize),
     }
 )
@@ -152,6 +152,8 @@ SECTION_DEBUG: ValueDescriptions = ValueDescriptions(
         KeyName('debugSmoothMotionInterval'):                ValueDescription(defaultValue='5',     deserializer=SecureConversions.secureInteger),
         KeyName('drawSectionBoundaries'):                    ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
         KeyName('debugEvents'):                              ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
+        KeyName('testWinningGame'):                          ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
+        KeyName('testLosingGame'):                           ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
     }
 )
 GAME_SETTINGS_SECTIONS: Sections = Sections(

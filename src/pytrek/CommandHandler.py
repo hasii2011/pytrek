@@ -37,15 +37,15 @@ from pytrek.gui.HelpView import HelpView
 from pytrek.GameState import GameState
 
 if TYPE_CHECKING:
-    from pytrek.PyTrek import PyTrekV2
+    from pytrek.PyTrek import PyTrek
 
 
 class CommandHandler:
-    def __init__(self, view: 'PyTrekV2'):
+    def __init__(self, view: 'PyTrek'):
 
         self.logger: Logger = getLogger(__name__)
 
-        self._view:               'PyTrekV2'         = view
+        self._view: 'PyTrek' = view
         self._commandParser:      CommandParser      = CommandParser()
         self._quadrantMediator:   QuadrantMediator   = QuadrantMediator()
         self._gameState:          GameState          = GameState()
@@ -60,8 +60,7 @@ class CommandHandler:
     def _setEnterpriseMediator(self, newValue: EnterpriseMediator):
         self._enterpriseMediator = newValue
 
-    # noinspection PyTypeChecker
-    enterpriseMediator = property(fget=None, fset=_setEnterpriseMediator, doc='Set by the section UI')
+    enterpriseMediator = property(fget=None, fset=_setEnterpriseMediator, fdel=None)
 
     def doCommand(self, commandStr: str):
 

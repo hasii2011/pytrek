@@ -35,6 +35,8 @@ class GameSettings(DynamicConfiguration, metaclass=SingletonV3):
     minimumImpulseEnergy:                     int
     defaultWarpFactor:                        int
     phaserFactor:                             float
+    lowEnergyThresholdRatio:                  float
+    lowTimeThreshold:                         float
     playerType:                               PlayerType
     gameType:                                 GameType
     soundVolume:                              SoundVolume
@@ -68,8 +70,6 @@ class GameSettings(DynamicConfiguration, metaclass=SingletonV3):
     goodTorpedoSpeeds:                        TorpedoSpeeds
     expertTorpedoSpeeds:                      TorpedoSpeeds
     emeritusTorpedoSpeeds:                    TorpedoSpeeds
-    maxStarbaseSearches:                      int
-    maxCommanderSearches:                     int
     viewDimRGBA:                              PyTrekColor
     manualPlaceShipInQuadrant:                bool
     manualSectorCoordinates:                  Coordinates
@@ -99,5 +99,7 @@ class GameSettings(DynamicConfiguration, metaclass=SingletonV3):
     debugSmoothMotionInterval:                int
     drawSectionBoundaries:                    bool
     debugEvents:                              bool
+    testWinningGame:                          bool
+    testLosingGame:                           bool
 
     def __init__(self): ...

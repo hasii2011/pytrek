@@ -10,6 +10,7 @@ from pytrek.engine.DirectionData import DirectionData
 from pytrek.engine.PlayerType import PlayerType
 from pytrek.engine.ShieldHitData import ShieldHitData
 from pytrek.engine.GameEngine import GameEngine
+from pytrek.engine.GameOutcome import GameOutcome
 from pytrek.engine.devices.DeviceStatus import DeviceStatus
 from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceManager import DeviceManager
@@ -501,6 +502,68 @@ class TestGameEngine(ProjectTestBase):
         expectedEnergy: float = 14.05
         tolerance:      float = 0.01
         self.assertAlmostEqual(expectedEnergy, energy, delta=tolerance, msg='Nominal test does not compute')
+
+    def testEvaluateGameOutcomeActive(self):
+        savedEnergy: float = self._gameState.energy
+        savedTime:   float = self._gameState.remainingGameTime
+        savedKl:     int   = self._gameState.remainingKlingons
+        try:
+            self._gameState.energy            = 1000.0
+            self._gameState.remainingGameTime = 15.0
+            self._gameState.remainingKlingons = 1
+            self.assertEqual(GameOutcome.Active, self._gameEngine.evaluateGameOutcome())
+        finally:
+            self._gameState.energy            = savedEnergy
+            self._gameState.remainingGameTime = savedTime
+            self._gameState.remainingKlingons = savedKl
+
+    def testEvaluateGameOutcomeOutOfEnergy(self):
+        savedEnergy: float = self._gameState.energy
+        savedTime:   float = self._gameState.remainingGameTime
+        savedKl:     int   = self._gameState.remainingKlingons
+        try:
+            self._gameState.energy            = 0.0
+            self._gameState.remainingGameTime = 15.0
+            self._gameState.remainingKlingons = 1
+            self.assertEqual(GameOutcome.OutOfEnergy, self._gameEngine.evaluateGameOutcome())
+        finally:
+            self._gameState.energy            = savedEnergy
+            self._gameState.remainingGameTime = savedTime
+            self._gameState.remainingKlingons = savedKl
+
+    def testEvaluateGameOutcomeTimeExpired(self):
+        savedEnergy: float = self._gameState.energy
+        savedTime:   float = self._gameState.remainingGameTime
+        savedKl:     int   = self._gameState.remainingKlingons
+        try:
+            self._gameState.energy            = 1000.0
+            self._gameState.remainingGameTime = 0.0
+            self._gameState.remainingKlingons = 1
+            self.assertEqual(GameOutcome.TimeExpired, self._gameEngine.evaluateGameOutcome())
+        finally:
+            self._gameState.energy            = savedEnergy
+            self._gameState.remainingGameTime = savedTime
+            self._gameState.remainingKlingons = savedKl
+
+    def testEvaluateGameOutcomeVictory(self):
+        savedEnergy: float = self._gameState.energy
+        savedTime:   float = self._gameState.remainingGameTime
+        savedKl:     int   = self._gameState.remainingKlingons
+        savedCmdr:   int   = self._gameState.remainingCommanders
+        savedSC:     int   = self._gameState.remainingSuperCommanders
+        try:
+            self._gameState.energy                   = 1000.0
+            self._gameState.remainingGameTime        = 15.0
+            self._gameState.remainingKlingons        = 0
+            self._gameState.remainingCommanders      = 0
+            self._gameState.remainingSuperCommanders = 0
+            self.assertEqual(GameOutcome.Victory, self._gameEngine.evaluateGameOutcome())
+        finally:
+            self._gameState.energy                   = savedEnergy
+            self._gameState.remainingGameTime        = savedTime
+            self._gameState.remainingKlingons        = savedKl
+            self._gameState.remainingCommanders      = savedCmdr
+            self._gameState.remainingSuperCommanders = savedSC
 
     def _commonComputeEnemyTorpedoHit(self, playerType: PlayerType) -> float:
 
