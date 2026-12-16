@@ -174,7 +174,7 @@ class QuadrantMediator(metaclass=SingletonV3):
         enterprise.inMotion = False
 
         if sectorCoordinates is None:
-            currentSectorCoordinates: Coordinates = self._intelligence.generateSectorCoordinates()
+            currentSectorCoordinates: Coordinates = quadrant.getRandomEmptySector().coordinates
         else:
             currentSectorCoordinates = sectorCoordinates
         #
