@@ -100,7 +100,7 @@ class TestGameState(ProjectTestBase):
         gState.currentQuadrantCoordinates = Coordinates(4, 4)
         gState.currentSectorCoordinates   = Coordinates(9, 9)
 
-        gameStateJson: str = jsonDumps(gState.toJson(), indent=4)
+        gameStateJson: str = jsonDumps(gState.freezeState(), indent=4)
 
         self.logger.info(f'{gameStateJson}')
 
@@ -138,7 +138,7 @@ class TestGameState(ProjectTestBase):
 
         self.logger.info(f'{gStateDict}')
 
-        gState.fromDictionary(gStateDict)
+        gState.thawState(gStateDict)
 
         self.assertEqual(7777, gState.energy,       'Energy not restored')
         self.assertEqual(8888, gState.torpedoCount, 'Torpedo count not accurate')
@@ -207,11 +207,11 @@ class TestGameState(ProjectTestBase):
         gState.warpFactor                 = 8
         gState.baseAttackUnderway         = True
 
-        gStateDict: Dict[str, Any] = gState.toJson()
+        gStateDict: Dict[str, Any] = gState.freezeState()
 
         self.resetSingletons()
         restoredState: GameState = GameState()
-        restoredState.fromDictionary(gStateDict=gStateDict)
+        restoredState.thawState(gStateDict=gStateDict)
 
         self.assertEqual(8, restoredState.warpFactor)
         self.assertTrue(restoredState.baseAttackUnderway)

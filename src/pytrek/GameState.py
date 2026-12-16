@@ -361,7 +361,7 @@ class GameState(metaclass=SingletonV3):
 
         fqFileName: Path = self.getSaveFileName(saveName=saveName)
 
-        gameStateJson: str = jsonDumps(self.toJson(), indent=4)
+        gameStateJson: str = jsonDumps(self.freezeState(), indent=4)
 
         with fqFileName.open(mode='w') as fd:
             fd.write(gameStateJson)
@@ -377,9 +377,9 @@ class GameState(metaclass=SingletonV3):
 
             gStateDict: Dict[str, Any] = jsonLoads(gameStateStr)
 
-            self.fromDictionary(gStateDict=gStateDict)
+            self.thawState(gStateDict=gStateDict)
 
-    def toJson(self) -> Dict[str, Any]:
+    def freezeState(self) -> Dict[str, Any]:
         return {
             'energy':                     self.energy,
             'shieldEnergy':               self.shieldEnergy,
@@ -403,7 +403,7 @@ class GameState(metaclass=SingletonV3):
             'planetCount':                self.planetCount,
         }
 
-    def fromDictionary(self, gStateDict: Dict[str, Any]):
+    def thawState(self, gStateDict: Dict[str, Any]):
         self.energy                     = float(gStateDict['energy'])
         self.shieldEnergy               = float(gStateDict['shieldEnergy'])
         self.opTime                     = float(gStateDict['opTime'])

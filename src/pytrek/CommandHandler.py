@@ -176,7 +176,7 @@ class CommandHandler:
         savePath.parent.mkdir(parents=True, exist_ok=True)
 
         saveData: Dict[str, Any] = {
-            'gameState':  self._gameState.toJson(),
+            'gameState':  self._gameState.freezeState(),
             'galaxy':     self._galaxy.freezeState(),
             'devices':    self._deviceManager.freezeState(),
             'events':     self._eventEngine.freezeState(),
@@ -207,7 +207,7 @@ class CommandHandler:
             return
 
         self._gameEngine.thawState(saveData['gameEngine'])
-        self._gameState.fromDictionary(saveData['gameState'])
+        self._gameState.thawState(saveData['gameState'])
         self._galaxy.thawState(saveData['galaxy'])
         self._deviceManager.thawState(saveData['devices'])
         self._eventEngine.thawState(saveData['events'])
