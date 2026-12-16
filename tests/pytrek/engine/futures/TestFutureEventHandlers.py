@@ -1,7 +1,4 @@
 
-from typing import Any
-from typing import Dict
-
 from unittest import TestSuite
 from unittest import main as unitTestMain
 
@@ -26,6 +23,9 @@ from pytrek.mediators.GalaxyMediator import GalaxyMediator
 from pytrek.mediators.QuadrantMediator import QuadrantMediator
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import DeviceManagerState
+from pytrek.model.FrozenStates import EventEngineState
+from pytrek.model.FrozenStates import GameEngineState
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
 from pytrek.model.SectorType import SectorType
@@ -339,10 +339,10 @@ class TestFutureEventHandlers(ProjectTestBase):
         deviceManager: DeviceManager = DeviceManager()
         deviceManager.setDeviceDamage(DeviceType.WarpEngines, 4.5)
         deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Damaged)
-        savedDevices: Dict[str, Any] = deviceManager.freezeState()
+        savedDevices: DeviceManagerState = deviceManager.freezeState()
 
         self._gameEngine.updateRealTimeClock(deltaTime=12.5)
-        savedEngine: Dict[str, Any] = self._gameEngine.freezeState()
+        savedEngine: GameEngineState = self._gameEngine.freezeState()
 
         targetCoords: Coordinates = Coordinates(x=2, y=3)
         scheduledEvent: FutureEvent = FutureEvent(
@@ -352,7 +352,7 @@ class TestFutureEventHandlers(ProjectTestBase):
             schedulable=True
         )
         self._eventEngine.scheduleEvent(scheduledEvent)
-        savedEvents: Dict[str, Any] = self._eventEngine.freezeState()
+        savedEvents: EventEngineState = self._eventEngine.freezeState()
 
         # Mutate in-place, then thaw
         deviceManager.setDeviceDamage(DeviceType.WarpEngines, 0.0)

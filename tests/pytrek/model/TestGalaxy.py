@@ -1,6 +1,4 @@
 
-from typing import Any
-from typing import Dict
 from typing import List
 
 from unittest import TestSuite
@@ -14,6 +12,7 @@ from pytrek.settings.GameSettings import GameSettings
 from pytrek.GameState import GameState
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import GalaxyState
 from pytrek.model.Quadrant import Quadrant
 from pytrek.model.Galaxy import Galaxy
 
@@ -123,7 +122,7 @@ class TestGalaxy(ProjectTestBase):
 
         savedCurrentCoords: Coordinates = self._galaxy.currentQuadrant.coordinates
         savedKlingons:      int         = self._galaxy.currentQuadrant.klingonCount
-        savedData:          Dict[str, Any] = self._galaxy.freezeState()
+        savedData:          GalaxyState = self._galaxy.freezeState()
 
         self.resetSingletons()
         GameSettings()

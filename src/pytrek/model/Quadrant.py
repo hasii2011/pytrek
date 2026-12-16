@@ -1,6 +1,4 @@
 
-from typing import Any
-from typing import Dict
 from typing import List
 from typing import cast
 from typing import NewType
@@ -26,6 +24,10 @@ from pytrek.gui.gamepieces.PlanetType import PlanetType
 from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import CoordinatesState
+from pytrek.model.FrozenStates import EnemyState
+from pytrek.model.FrozenStates import PlanetState
+from pytrek.model.FrozenStates import QuadrantState
 from pytrek.model.Sector import Sector
 from pytrek.model.SectorType import SectorType
 
@@ -418,18 +420,18 @@ class Quadrant:
         elif isinstance(enemy, SuperCommander):
             self._superCommanderCount -= 1
 
-    def freezeState(self) -> Dict[str, Any]:
+    def freezeState(self) -> QuadrantState:
         """
         Serializes this quadrant's state to a JSON-compatible dictionary.
 
         Returns:
             Dictionary containing scanned/supernova flags, starbase, planet, and enemies
         """
-        starBaseCoordsData: Dict[str, Any] | None = None
+        starBaseCoordsData: CoordinatesState | None = None
         if self._starBaseCoordinates is not None:
             starBaseCoordsData = self._starBaseCoordinates.toJson()
 
-        planetData: Dict[str, Any] | None = None
+        planetData: PlanetState | None = None
         if self._planet is not None:
             planetData = {
                 'planetType':  self._planet.planetType.name,
@@ -449,7 +451,7 @@ class Quadrant:
             'superCommanders':     self._serializeEnemies(self._superCommanders),
         }
 
-    def thawState(self, quadrantData: Dict[str, Any]):
+    def thawState(self, quadrantData: QuadrantState):
         """
         Restores this quadrant's state in-place from a frozen state dictionary.
 
@@ -461,7 +463,7 @@ class Quadrant:
         self._scanned      = bool(quadrantData['scanned'])
         self._hasSuperNova = bool(quadrantData['hasSuperNova'])
 
-        starBaseCoordsData: Dict[str, Any] | None = quadrantData.get('starBaseCoordinates')
+        starBaseCoordsData: CoordinatesState | None = quadrantData['starBaseCoordinates']
         if bool(quadrantData['hasStarBase']) is True and starBaseCoordsData is not None:
             sbCoords: Coordinates = self._coordsFromDict(starBaseCoordsData)
             sbSector: Sector      = self.getSector(sbCoords)
@@ -471,7 +473,7 @@ class Quadrant:
             sbSector.sprite           = self._starBase
             self._hasStarBase         = True
 
-        planetData: Dict[str, Any] | None = quadrantData.get('planet')
+        planetData: PlanetState | None = quadrantData['planet']
         if bool(quadrantData['hasPlanet']) is True and planetData is not None:
             planetCoords: Coordinates = self._coordsFromDict(planetData['coordinates'])
             planetType:   PlanetType  = PlanetType[planetData['planetType']]
@@ -618,11 +620,11 @@ class Quadrant:
                 sector.type   = SectorType.EMPTY
                 sector.sprite = None
 
-    def _serializeEnemies(self, enemies: Enemies) -> List[Dict[str, Any]]:
+    def _serializeEnemies(self, enemies: Enemies) -> List[EnemyState]:
         """
         Serializes an enemy list into JSON-compatible dictionaries.
         """
-        serialized: List[Dict[str, Any]] = []
+        serialized: List[EnemyState] = []
         for enemy in enemies:
             serialized.append({
                 'coordinates':    enemy.gameCoordinates.toJson(),
@@ -632,7 +634,7 @@ class Quadrant:
             })
         return serialized
 
-    def _reloadEnemies(self, enemyListData: List[Dict[str, Any]], sectorType: SectorType):
+    def _reloadEnemies(self, enemyListData: List[EnemyState], sectorType: SectorType):
         """
         Reconstructs enemies of the specified SectorType from saved JSON data.
         """
@@ -668,7 +670,7 @@ class Quadrant:
             sector.type    = sectorType
             sector.sprite  = enemy
 
-    def _coordsFromDict(self, coordDict: Dict[str, Any]) -> Coordinates:
+    def _coordsFromDict(self, coordDict: CoordinatesState) -> Coordinates:
         return Coordinates(x=int(coordDict['x']), y=int(coordDict['y']))
 
     def __str__(self) -> str:

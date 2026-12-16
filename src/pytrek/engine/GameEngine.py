@@ -1,7 +1,4 @@
 
-from typing import Any
-from typing import Dict
-
 from logging import Logger
 from logging import getLogger
 
@@ -31,6 +28,7 @@ from pytrek.gui.gamepieces.klingon.Klingon import Klingon
 from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import GameEngineState
 from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.GameSettings import GameSettings
@@ -100,7 +98,7 @@ class GameEngine(metaclass=SingletonV3):
     def resetOperationTime(self):
         self._gameState.opTime = 0.0
 
-    def freezeState(self) -> Dict[str, Any]:
+    def freezeState(self) -> GameEngineState:
         """
         Serializes GameEngine real-time clock state to a JSON-compatible dictionary.
 
@@ -112,7 +110,7 @@ class GameEngine(metaclass=SingletonV3):
             'accumulatedDelta': self._accumulatedDelta,
         }
 
-    def thawState(self, engineData: Dict[str, Any]):
+    def thawState(self, engineData: GameEngineState):
         """
         Restores GameEngine real-time clock state in-place from frozen state data.
 

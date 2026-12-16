@@ -1,5 +1,4 @@
 
-from typing import Any
 from typing import Dict
 
 from logging import Logger
@@ -15,6 +14,9 @@ from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceStatus import DeviceStatus
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
+
+from pytrek.model.FrozenStates import DeviceManagerState
+from pytrek.model.FrozenStates import DeviceState
 
 
 class DeviceManager(metaclass=SingletonV3):
@@ -98,14 +100,14 @@ class DeviceManager(metaclass=SingletonV3):
         self.logger.debug(f"set damage deviceType: {deviceType}, damageValue: {damageValue}")
         self.deviceMap[deviceType].damage = damageValue
 
-    def freezeState(self) -> Dict[str, Any]:
+    def freezeState(self) -> DeviceManagerState:
         """
         Serializes all device statuses and damage levels to a JSON-compatible dictionary.
 
         Returns:
             Dictionary mapping each DeviceType name to its status and damage
         """
-        devicesData: Dict[str, Any] = {}
+        devicesData: DeviceManagerState = DeviceManagerState({})
         for deviceType, device in self.deviceMap.items():
             devicesData[deviceType.name] = {
                 'deviceStatus': device.deviceStatus.name,
@@ -113,7 +115,7 @@ class DeviceManager(metaclass=SingletonV3):
             }
         return devicesData
 
-    def thawState(self, deviceData: Dict[str, Any]):
+    def thawState(self, deviceData: DeviceManagerState):
         """
         Restores all device statuses and damage levels in-place from frozen state data.
 
@@ -123,9 +125,9 @@ class DeviceManager(metaclass=SingletonV3):
         for deviceType in DeviceType:
             device: Device = self.deviceMap[deviceType]
             if deviceType.name in deviceData:
-                entry: Dict[str, Any] = deviceData[deviceType.name]
-                device.deviceStatus   = DeviceStatus[entry['deviceStatus']]
-                device.damage         = float(entry['damage'])
+                entry: DeviceState  = deviceData[deviceType.name]
+                device.deviceStatus = DeviceStatus[entry['deviceStatus']]
+                device.damage       = float(entry['damage'])
             else:
                 device.deviceStatus = DeviceStatus.Up
                 device.damage       = 0.0
@@ -143,7 +145,7 @@ class DeviceManager(metaclass=SingletonV3):
             devRep = (
                 f"deviceType: {deviceType:27} "
                 f"deviceStatus: {device.deviceStatus:7} "
-                f"damage: {device.damage:4.4} \n"
+                f"damage: {device.damage} \n"
             )
             myRep += devRep
         return myRep

@@ -1,6 +1,4 @@
 
-from typing import Any
-from typing import Dict
 from typing import cast
 from typing import TYPE_CHECKING
 
@@ -37,6 +35,7 @@ from pytrek.mediators.EnterpriseMediator import EnterpriseMediator
 from pytrek.mediators.GalaxyMediator import GalaxyMediator
 from pytrek.mediators.QuadrantMediator import QuadrantMediator
 
+from pytrek.model.FrozenStates import FreezeFileState
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
 
@@ -175,7 +174,7 @@ class CommandHandler:
         savePath: Path = self._gameState.getSaveFileName(saveName=saveName)
         savePath.parent.mkdir(parents=True, exist_ok=True)
 
-        saveData: Dict[str, Any] = {
+        saveData: FreezeFileState = {
             'gameState':  self._gameState.freezeState(),
             'galaxy':     self._galaxy.freezeState(),
             'devices':    self._deviceManager.freezeState(),
@@ -196,7 +195,7 @@ class CommandHandler:
 
         try:
             with savePath.open(mode='r') as fd:
-                saveData: Dict[str, Any] = jsonLoads(fd.read())
+                saveData: FreezeFileState = cast(FreezeFileState, jsonLoads(fd.read()))
         except (OSError, JSONDecodeError) as e:
             self.logger.error(f'Failed to thaw frozen game {savePath}: {e}')
             self._view.messageConsoleSection.displayMessage(f'Failed to thaw frozen game: {savePath.name}')

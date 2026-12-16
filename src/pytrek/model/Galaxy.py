@@ -1,6 +1,4 @@
 
-from typing import Any
-from typing import Dict
 from typing import List
 from typing import cast
 from typing import NewType
@@ -20,6 +18,9 @@ from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import CoordinatesState
+from pytrek.model.FrozenStates import GalaxyState
+from pytrek.model.FrozenStates import QuadrantState
 from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.GameSettings import GameSettings
@@ -144,16 +145,16 @@ class Galaxy(metaclass=SingletonV3):
 
         return quadrant
 
-    def freezeState(self) -> Dict[str, Any]:
+    def freezeState(self) -> GalaxyState:
         """
         Serializes all 64 quadrants and the current quadrant coordinates to a dictionary.
 
         Returns:
             Dictionary containing currentQuadrantCoordinates and quadrants grid
         """
-        quadrantsData: List[List[Dict[str, Any]]] = []
+        quadrantsData: List[List[QuadrantState]] = []
         for quadrantRow in self.quadrants:
-            rowData: List[Dict[str, Any]] = []
+            rowData: List[QuadrantState] = []
             for quadrant in quadrantRow:
                 rowData.append(quadrant.freezeState())
             quadrantsData.append(rowData)
@@ -163,19 +164,19 @@ class Galaxy(metaclass=SingletonV3):
             'quadrants':                  quadrantsData,
         }
 
-    def thawState(self, galaxyData: Dict[str, Any]):
+    def thawState(self, galaxyData: GalaxyState):
         """
         Restores all 64 quadrants and currentQuadrant in-place from frozen state data.
 
         Args:
             galaxyData: Frozen galaxy dictionary produced by freezeState()
         """
-        quadrantsData: List[List[Dict[str, Any]]] = galaxyData['quadrants']
+        quadrantsData: List[List[QuadrantState]] = galaxyData['quadrants']
         for rowIdx, rowData in enumerate(quadrantsData):
             for colIdx, quadrantData in enumerate(rowData):
                 self.quadrants[rowIdx][colIdx].thawState(quadrantData)
 
-        currentCoordDict: Dict[str, Any] = galaxyData['currentQuadrantCoordinates']
+        currentCoordDict: CoordinatesState = galaxyData['currentQuadrantCoordinates']
         currentCoords:    Coordinates    = Coordinates(x=int(currentCoordDict['x']), y=int(currentCoordDict['y']))
         self._currentQuadrant = self.getQuadrant(quadrantCoordinates=currentCoords)
 

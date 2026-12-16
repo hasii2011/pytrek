@@ -1,6 +1,5 @@
 
-from typing import Any
-from typing import Dict
+from typing import cast
 
 from json import dumps as jsonDumps
 from json import loads as jsonLoads
@@ -16,6 +15,7 @@ from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import MissionState
 
 from tests.ProjectTestBase import ProjectTestBase
 
@@ -30,11 +30,15 @@ TEST_GAME_STATE: str = """
     "inTime": 512.0,
     "opTime": 0.0,
     "starDate": 20797,
+    "initialGameTime": 512.0,
     "remainingGameTime": 512.0,
+    "remainingResources": 82432.0,
     "remainingKlingons": 78,
     "remainingCommanders": 15,
     "remainingSuperCommanders": 8,
     "torpedoCount": 8888,
+    "warpFactor": 5,
+    "baseAttackUnderway": false,
     "shipCondition": "Docked",
     "playerType": "Emeritus",
     "gameType": "Short",
@@ -105,7 +109,7 @@ class TestGameState(ProjectTestBase):
         self.logger.info(f'{gameStateJson}')
 
         self.logger.info('Decode JSON formatted Data')
-        gStateDict: Dict[str, Any] = jsonLoads(gameStateJson)
+        gStateDict: MissionState = cast(MissionState, jsonLoads(gameStateJson))
         self.logger.info(f'{gStateDict}')
 
         self.logger.info(f'{ShipCondition("Green")=}')
@@ -134,7 +138,7 @@ class TestGameState(ProjectTestBase):
 
         gState: GameState = GameState()
 
-        gStateDict: Dict[str, Any] = jsonLoads(TEST_GAME_STATE)
+        gStateDict: MissionState = cast(MissionState, jsonLoads(TEST_GAME_STATE))
 
         self.logger.info(f'{gStateDict}')
 
@@ -207,7 +211,7 @@ class TestGameState(ProjectTestBase):
         gState.warpFactor                 = 8
         gState.baseAttackUnderway         = True
 
-        gStateDict: Dict[str, Any] = gState.freezeState()
+        gStateDict: MissionState = gState.freezeState()
 
         self.resetSingletons()
         restoredState: GameState = GameState()

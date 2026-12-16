@@ -1,6 +1,4 @@
 
-from typing import Any
-from typing import Dict
 from typing import cast
 
 from logging import Logger
@@ -20,6 +18,8 @@ from pytrek.Constants import FREEZE_FILE_SUFFIX
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import CoordinatesState
+from pytrek.model.FrozenStates import MissionState
 
 from pytrek.engine.PlayerType import PlayerType
 from pytrek.engine.GameType import GameType
@@ -375,11 +375,11 @@ class GameState(metaclass=SingletonV3):
         with fqFileName.open(mode='r') as fd:
             gameStateStr: str = fd.read()
 
-            gStateDict: Dict[str, Any] = jsonLoads(gameStateStr)
+            gStateDict: MissionState = cast(MissionState, jsonLoads(gameStateStr))
 
             self.thawState(gStateDict=gStateDict)
 
-    def freezeState(self) -> Dict[str, Any]:
+    def freezeState(self) -> MissionState:
         return {
             'energy':                     self.energy,
             'shieldEnergy':               self.shieldEnergy,
@@ -403,29 +403,20 @@ class GameState(metaclass=SingletonV3):
             'planetCount':                self.planetCount,
         }
 
-    def thawState(self, gStateDict: Dict[str, Any]):
+    def thawState(self, gStateDict: MissionState):
         self.energy                     = float(gStateDict['energy'])
         self.shieldEnergy               = float(gStateDict['shieldEnergy'])
         self.opTime                     = float(gStateDict['opTime'])
         self.starDate                   = float(gStateDict['starDate'])
+        self._initialGameTime           = float(gStateDict['initialGameTime'])
         self._remainingGameTime         = float(gStateDict['remainingGameTime'])
-        if 'initialGameTime' in gStateDict:
-            self._initialGameTime = float(gStateDict['initialGameTime'])
-        else:
-            self._initialGameTime = self._remainingGameTime
+        self.remainingResources         = float(gStateDict['remainingResources'])
         self.remainingKlingons          = int(gStateDict['remainingKlingons'])
         self.remainingCommanders        = int(gStateDict['remainingCommanders'])
         self.remainingSuperCommanders   = int(gStateDict['remainingSuperCommanders'])
         self.torpedoCount               = int(gStateDict['torpedoCount'])
-        if 'warpFactor' in gStateDict:
-            self.warpFactor = int(gStateDict['warpFactor'])
-        if 'baseAttackUnderway' in gStateDict:
-            self.baseAttackUnderway = bool(gStateDict['baseAttackUnderway'])
-
-        if 'remainingResources' in gStateDict:
-            self.remainingResources = float(gStateDict['remainingResources'])
-        else:
-            self.syncRemainingResources()
+        self.warpFactor                 = int(gStateDict['warpFactor'])
+        self.baseAttackUnderway         = bool(gStateDict['baseAttackUnderway'])
 
         self.shipCondition              = ShipCondition(gStateDict['shipCondition'])
         self.playerType                 = PlayerType.toEnum(gStateDict['playerType'])
@@ -437,7 +428,7 @@ class GameState(metaclass=SingletonV3):
         self.starBaseCount              = int(gStateDict['starBaseCount'])
         self.planetCount                = int(gStateDict['planetCount'])
 
-    def _dictToCoordinates(self, coordinateDict: Dict[str, Any]) -> Coordinates:
+    def _dictToCoordinates(self, coordinateDict: CoordinatesState) -> Coordinates:
         coordinates: Coordinates = Coordinates(x=int(coordinateDict['x']),
                                                y=int(coordinateDict['y'])
                                                )

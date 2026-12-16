@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pytrek.Constants import MAXIMUM_COORDINATE
 from pytrek.Constants import MINIMUM_COORDINATE
 from pytrek.engine.Direction import Direction
+from pytrek.model.FrozenStates import CoordinatesState
 
 
 @dataclass
@@ -68,7 +69,7 @@ class Coordinates:
 
         return newCoordinates
 
-    def toJson(self):
+    def toJson(self) -> CoordinatesState:
 
         return {
             'x': self.x,
