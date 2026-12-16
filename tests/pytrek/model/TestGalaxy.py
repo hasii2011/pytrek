@@ -119,17 +119,17 @@ class TestGalaxy(ProjectTestBase):
         self.assertEqual(self._gameState.remainingCommanders, totalPlacedCommanders)
         self.assertEqual(self._gameState.remainingSuperCommanders, totalPlacedSuperCommanders)
 
-    def testSaveAndReloadGameRoundTrip(self):
+    def testFreezeAndThawStateRoundTrip(self):
 
         savedCurrentCoords: Coordinates = self._galaxy.currentQuadrant.coordinates
         savedKlingons:      int         = self._galaxy.currentQuadrant.klingonCount
-        savedData:          Dict[str, Any] = self._galaxy.saveGame()
+        savedData:          Dict[str, Any] = self._galaxy.freezeState()
 
         self.resetSingletons()
         GameSettings()
         GameState()
         reloadedGalaxy: Galaxy = Galaxy()
-        reloadedGalaxy.reloadGame(galaxyData=savedData)
+        reloadedGalaxy.thawState(galaxyData=savedData)
 
         self.assertEqual(savedCurrentCoords, reloadedGalaxy.currentQuadrant.coordinates)
         self.assertEqual(savedKlingons, reloadedGalaxy.currentQuadrant.klingonCount)

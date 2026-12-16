@@ -331,18 +331,18 @@ class TestFutureEventHandlers(ProjectTestBase):
         self.assertEqual(SectorType.EMPTY, targetQuadrant.getSector(starBaseCoords).type, 'Destroyed StarBase sector should be EMPTY')
         self.assertEqual(0.0, self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE).starDate, 'Destroy event must be unscheduled')
 
-    def testSaveAndReloadDeviceManagerEventEngineAndGameEngine(self):
+    def testFreezeAndThawDeviceManagerEventEngineAndGameEngine(self):
         """
         Verify DeviceManager, EventEngine (with callback re-attachment), and
-        GameEngine real-time clock survive saveGame/reloadGame round-trips.
+        GameEngine real-time clock survive freezeState/thawState round-trips.
         """
         deviceManager: DeviceManager = DeviceManager()
         deviceManager.setDeviceDamage(DeviceType.WarpEngines, 4.5)
         deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Damaged)
-        savedDevices: Dict[str, Any] = deviceManager.saveGame()
+        savedDevices: Dict[str, Any] = deviceManager.freezeState()
 
         self._gameEngine.updateRealTimeClock(deltaTime=12.5)
-        savedEngine: Dict[str, Any] = self._gameEngine.saveGame()
+        savedEngine: Dict[str, Any] = self._gameEngine.freezeState()
 
         targetCoords: Coordinates = Coordinates(x=2, y=3)
         scheduledEvent: FutureEvent = FutureEvent(
@@ -352,21 +352,21 @@ class TestFutureEventHandlers(ProjectTestBase):
             schedulable=True
         )
         self._eventEngine.scheduleEvent(scheduledEvent)
-        savedEvents: Dict[str, Any] = self._eventEngine.saveGame()
+        savedEvents: Dict[str, Any] = self._eventEngine.freezeState()
 
-        # Mutate in-place, then reload
+        # Mutate in-place, then thaw
         deviceManager.setDeviceDamage(DeviceType.WarpEngines, 0.0)
         deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Up)
-        deviceManager.reloadGame(deviceData=savedDevices)
+        deviceManager.thawState(deviceData=savedDevices)
         self.assertAlmostEqual(4.5, deviceManager.getDeviceDamage(DeviceType.WarpEngines))
         self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.WarpEngines))
 
         self._gameEngine.updateRealTimeClock(deltaTime=100.0)
-        self._gameEngine.reloadGame(engineData=savedEngine)
+        self._gameEngine.thawState(engineData=savedEngine)
         self.assertAlmostEqual(12.5, self._gameEngine.gameClock)
 
         self._eventEngine.unScheduleEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
-        self._eventEngine.reloadGame(eventData=savedEvents)
+        self._eventEngine.thawState(eventData=savedEvents)
         reloadedEvent: FutureEvent = self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
         self.assertEqual(targetCoords, reloadedEvent.quadrantCoordinates)
         self.assertIsNotNone(reloadedEvent.callback)

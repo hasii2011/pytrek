@@ -116,7 +116,7 @@ class EventEngine(metaclass=SingletonV3):
         """
         arcadeUnschedule(self._doEventChecking)
 
-    def saveGame(self) -> Dict[str, Any]:
+    def freezeState(self) -> Dict[str, Any]:
         """
         Serializes all scheduled events in _eventMap to a JSON-compatible dictionary.
 
@@ -135,12 +135,12 @@ class EventEngine(metaclass=SingletonV3):
             }
         return eventsData
 
-    def reloadGame(self, eventData: Dict[str, Any]):
+    def thawState(self, eventData: Dict[str, Any]):
         """
-        Restores scheduled events in-place from saved JSON data and re-attaches callbacks.
+        Restores scheduled events in-place from frozen state data and re-attaches callbacks.
 
         Args:
-            eventData: Saved event dictionary produced by saveGame()
+            eventData: Frozen event dictionary produced by freezeState()
         """
         for eventType in FutureEventType:
             if eventType == FutureEventType.SPY:

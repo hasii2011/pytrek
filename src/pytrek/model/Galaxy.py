@@ -144,7 +144,7 @@ class Galaxy(metaclass=SingletonV3):
 
         return quadrant
 
-    def saveGame(self) -> Dict[str, Any]:
+    def freezeState(self) -> Dict[str, Any]:
         """
         Serializes all 64 quadrants and the current quadrant coordinates to a dictionary.
 
@@ -155,7 +155,7 @@ class Galaxy(metaclass=SingletonV3):
         for quadrantRow in self.quadrants:
             rowData: List[Dict[str, Any]] = []
             for quadrant in quadrantRow:
-                rowData.append(quadrant.saveGame())
+                rowData.append(quadrant.freezeState())
             quadrantsData.append(rowData)
 
         return {
@@ -163,17 +163,17 @@ class Galaxy(metaclass=SingletonV3):
             'quadrants':                  quadrantsData,
         }
 
-    def reloadGame(self, galaxyData: Dict[str, Any]):
+    def thawState(self, galaxyData: Dict[str, Any]):
         """
-        Restores all 64 quadrants and currentQuadrant in-place from saved JSON data.
+        Restores all 64 quadrants and currentQuadrant in-place from frozen state data.
 
         Args:
-            galaxyData: Saved galaxy dictionary produced by saveGame()
+            galaxyData: Frozen galaxy dictionary produced by freezeState()
         """
         quadrantsData: List[List[Dict[str, Any]]] = galaxyData['quadrants']
         for rowIdx, rowData in enumerate(quadrantsData):
             for colIdx, quadrantData in enumerate(rowData):
-                self.quadrants[rowIdx][colIdx].reloadGame(quadrantData)
+                self.quadrants[rowIdx][colIdx].thawState(quadrantData)
 
         currentCoordDict: Dict[str, Any] = galaxyData['currentQuadrantCoordinates']
         currentCoords:    Coordinates    = Coordinates(x=int(currentCoordDict['x']), y=int(currentCoordDict['y']))

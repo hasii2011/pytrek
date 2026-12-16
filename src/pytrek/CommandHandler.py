@@ -177,10 +177,10 @@ class CommandHandler:
 
         saveData: Dict[str, Any] = {
             'gameState':  self._gameState.toJson(),
-            'galaxy':     self._galaxy.saveGame(),
-            'devices':    self._deviceManager.saveGame(),
-            'events':     self._eventEngine.saveGame(),
-            'gameEngine': self._gameEngine.saveGame(),
+            'galaxy':     self._galaxy.freezeState(),
+            'devices':    self._deviceManager.freezeState(),
+            'events':     self._eventEngine.freezeState(),
+            'gameEngine': self._gameEngine.freezeState(),
         }
         with savePath.open(mode='w') as fd:
             fd.write(jsonDumps(saveData, indent=4))
@@ -206,11 +206,11 @@ class CommandHandler:
             self._view.messageConsoleSection.displayMessage(f'Invalid frozen game format: {savePath.name}')
             return
 
-        self._gameEngine.reloadGame(saveData['gameEngine'])
+        self._gameEngine.thawState(saveData['gameEngine'])
         self._gameState.fromDictionary(saveData['gameState'])
-        self._galaxy.reloadGame(saveData['galaxy'])
-        self._deviceManager.reloadGame(saveData['devices'])
-        self._eventEngine.reloadGame(saveData['events'])
+        self._galaxy.thawState(saveData['galaxy'])
+        self._deviceManager.thawState(saveData['devices'])
+        self._eventEngine.thawState(saveData['events'])
 
         self._view.galaxySection.enabled              = False
         self._view.longRangeSensorScanSection.enabled = False

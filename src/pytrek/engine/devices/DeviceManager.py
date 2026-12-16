@@ -98,7 +98,7 @@ class DeviceManager(metaclass=SingletonV3):
         self.logger.debug(f"set damage deviceType: {deviceType}, damageValue: {damageValue}")
         self.deviceMap[deviceType].damage = damageValue
 
-    def saveGame(self) -> Dict[str, Any]:
+    def freezeState(self) -> Dict[str, Any]:
         """
         Serializes all device statuses and damage levels to a JSON-compatible dictionary.
 
@@ -113,12 +113,12 @@ class DeviceManager(metaclass=SingletonV3):
             }
         return devicesData
 
-    def reloadGame(self, deviceData: Dict[str, Any]):
+    def thawState(self, deviceData: Dict[str, Any]):
         """
-        Restores all device statuses and damage levels in-place from saved JSON data.
+        Restores all device statuses and damage levels in-place from frozen state data.
 
         Args:
-            deviceData: Saved device dictionary produced by saveGame()
+            deviceData: Frozen device dictionary produced by freezeState()
         """
         for deviceType in DeviceType:
             device: Device = self.deviceMap[deviceType]

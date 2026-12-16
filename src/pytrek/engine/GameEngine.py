@@ -100,7 +100,7 @@ class GameEngine(metaclass=SingletonV3):
     def resetOperationTime(self):
         self._gameState.opTime = 0.0
 
-    def saveGame(self) -> Dict[str, Any]:
+    def freezeState(self) -> Dict[str, Any]:
         """
         Serializes GameEngine real-time clock state to a JSON-compatible dictionary.
 
@@ -112,12 +112,12 @@ class GameEngine(metaclass=SingletonV3):
             'accumulatedDelta': self._accumulatedDelta,
         }
 
-    def reloadGame(self, engineData: Dict[str, Any]):
+    def thawState(self, engineData: Dict[str, Any]):
         """
-        Restores GameEngine real-time clock state in-place from saved JSON data.
+        Restores GameEngine real-time clock state in-place from frozen state data.
 
         Args:
-            engineData: Saved engine dictionary produced by saveGame()
+            engineData: Frozen engine dictionary produced by freezeState()
         """
         self._gameClock        = float(engineData['gameClock'])
         self._accumulatedDelta = float(engineData['accumulatedDelta'])

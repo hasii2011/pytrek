@@ -418,7 +418,7 @@ class Quadrant:
         elif isinstance(enemy, SuperCommander):
             self._superCommanderCount -= 1
 
-    def saveGame(self) -> Dict[str, Any]:
+    def freezeState(self) -> Dict[str, Any]:
         """
         Serializes this quadrant's state to a JSON-compatible dictionary.
 
@@ -449,12 +449,12 @@ class Quadrant:
             'superCommanders':     self._serializeEnemies(self._superCommanders),
         }
 
-    def reloadGame(self, quadrantData: Dict[str, Any]):
+    def thawState(self, quadrantData: Dict[str, Any]):
         """
-        Restores this quadrant's state in-place from a saved JSON dictionary.
+        Restores this quadrant's state in-place from a frozen state dictionary.
 
         Args:
-            quadrantData: Saved quadrant dictionary produced by saveGame()
+            quadrantData: Frozen quadrant dictionary produced by freezeState()
         """
         self._clearQuadrantState()
 
