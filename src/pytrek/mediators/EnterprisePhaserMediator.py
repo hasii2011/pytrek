@@ -69,8 +69,9 @@ class EnterprisePhaserMediator(BaseMediator):
 
         self._messageConsole: MessageConsoleProxy = MessageConsoleProxy()
 
-        self._phaserBolts:  SpriteList  = SpriteList()
-        self._pendingKills: List[Enemy] = []
+        self._phaserBolts:     SpriteList      = SpriteList()
+        self._pendingKills:    List[Enemy]     = []
+        self._pendingQuadrant: Quadrant | None = None
         self._phaserFireTextures: TextureList = self._loadFirePhaserTextures()
 
     def draw(self):
@@ -83,16 +84,24 @@ class EnterprisePhaserMediator(BaseMediator):
             for enemy in self._pendingKills:
                 self._killEnemy(enemy=enemy)
             self._pendingKills.clear()
+            self._pendingQuadrant = None
             quadrant.removeDeadEnemies()
             if self._volleyCompleteCallback:
                 self._volleyCompleteCallback(quadrant)
 
     def clear(self):
         """
-        Clears all active Phaser bolts when leaving a quadrant.
+        Clears all active Phaser bolts when leaving a quadrant, finalizing any
+        pending lethal hits so GameState and Quadrant counts remain in sync.
         """
+        if len(self._pendingKills) > 0:
+            for enemy in self._pendingKills:
+                self._killEnemy(enemy=enemy)
+            self._pendingKills.clear()
+            if self._pendingQuadrant is not None:
+                self._pendingQuadrant.removeDeadEnemies()
+        self._pendingQuadrant = None
         self._phaserBolts.clear()
-        self._pendingKills.clear()
 
     def phaserFireTextures(self) -> TextureList:
         return self._phaserFireTextures
@@ -127,6 +136,7 @@ class EnterprisePhaserMediator(BaseMediator):
                     if enemy.power <= 0.0:
                         enemy.power = 0.0
                         self._pendingKills.append(enemy)
+                        self._pendingQuadrant = quadrant
 
     def _placePhaserBolt(self, enterprise: Enterprise, enemy: Enemy):
 

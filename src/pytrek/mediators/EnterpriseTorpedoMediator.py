@@ -160,13 +160,17 @@ class EnterpriseTorpedoMediator(MissesMediator):
 
     def _handleTorpedoHits(self, quadrant: Quadrant):
 
+        if len(self._torpedoes) == 0:
+            return
+
         enemies: Enemies = Enemies([])
 
         enemies.extend(quadrant.klingons)
         enemies.extend(quadrant.commanders)
         enemies.extend(quadrant.superCommanders)
 
-        enterprise: Enterprise = quadrant.enterprise
+        enemyKilled: bool       = False
+        enterprise:  Enterprise = quadrant.enterprise
         for badGuy in enemies:
             enemy: Enemy = badGuy
             if enemy.power > 0:
@@ -180,9 +184,13 @@ class EnterpriseTorpedoMediator(MissesMediator):
 
                     killerTorpedo.remove_from_sprite_lists()
 
-                    self.__damageOrKillEnemy(enterprise, enemy)
+                    if enemy.power > 0:
+                        self.__damageOrKillEnemy(enterprise, enemy)
+                        if enemy.power <= 0:
+                            enemyKilled = True
 
-        quadrant.removeDeadEnemies()
+        if enemyKilled is True:
+            quadrant.removeDeadEnemies()
 
     def _handleTorpedoMisses(self, quadrant: Quadrant):
 

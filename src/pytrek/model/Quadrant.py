@@ -569,6 +569,7 @@ class Quadrant:
             if enemy.power <= 0.0:
                 self.logger.info(f'Found dead enemy: {enemy.id}')
                 self.decrementEnemyCount(enemy=enemy)
+                enemy.remove_from_sprite_lists()
                 sector: Sector = self.getSector(enemy.gameCoordinates)
                 sector.type   = SectorType.EMPTY
                 sector.sprite = None

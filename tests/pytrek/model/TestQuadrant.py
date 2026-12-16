@@ -1,10 +1,20 @@
 
+from typing import cast
+
 from unittest import TestSuite
 from unittest import main as unitTestMain
 
+from pytrek.GameState import GameState
+from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
+from pytrek.gui.MessageConsoleSection import MessageConsoleSection
+from pytrek.gui.gamepieces.Enterprise import Enterprise
+from pytrek.gui.gamepieces.GamePieceTypes import Enemy
 from pytrek.gui.gamepieces.commander.Commander import Commander
 from pytrek.gui.gamepieces.klingon.Klingon import Klingon
 from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
+
+from pytrek.mediators.EnterprisePhaserMediator import EnterprisePhaserMediator
+from pytrek.mediators.EnterpriseTorpedoMediator import EnterpriseTorpedoMediator
 
 from pytrek.model.Coordinates import Coordinates
 from pytrek.model.Sector import Sector
@@ -73,6 +83,52 @@ class TestQuadrant(ProjectTestBase):
         self.assertEqual(0, quadrant.commanderCount, 'Repeated cleanup must not drive commanderCount negative')
         self.assertEqual(1, quadrant.superCommanderCount, 'Live SuperCommander must remain intact')
         self.assertGreater(superCommander.power, 0.0, 'Live SuperCommander should still have positive power')
+
+    def testPhaserClearFinalizesPendingKillsInSync(self):
+        """
+        Verify EnterprisePhaserMediator.clear() finalizes pending kills so
+        GameState.remainingKlingons and quadrant.klingonCount stay in sync.
+        """
+        self.resetSingletons()
+        gameState: GameState = GameState()
+        consoleProxy: MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        quadrant: Quadrant = Quadrant(coordinates=Coordinates(3, 3))
+        klingon:  Klingon  = quadrant.addKlingon()
+        beforeRemaining: int = gameState.remainingKlingons
+
+        phaserMediator: EnterprisePhaserMediator = EnterprisePhaserMediator()
+        klingon.power = 0.0
+        phaserMediator._pendingKills.append(cast(Enemy, klingon))
+        phaserMediator._pendingQuadrant = quadrant
+
+        phaserMediator.clear()
+
+        self.assertEqual(beforeRemaining - 1, gameState.remainingKlingons)
+        self.assertEqual(0, quadrant.klingonCount)
+        self.assertEqual(0, len(quadrant.klingons))
+
+    def testTorpedoMediatorSkipsCleanupWithNoActiveTorpedoes(self):
+        """
+        Verify EnterpriseTorpedoMediator._handleTorpedoHits() does not
+        prematurely remove pending phaser kills when no torpedoes are active.
+        """
+        self.resetSingletons()
+        consoleProxy: MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        quadrant:   Quadrant   = Quadrant(coordinates=Coordinates(4, 4))
+        enterprise: Enterprise = Enterprise()
+        quadrant.placeEnterprise(enterprise=enterprise, coordinates=Coordinates(1, 1))
+        klingon: Klingon = quadrant.addKlingon()
+        klingon.power = 0.0
+
+        torpedoMediator: EnterpriseTorpedoMediator = EnterpriseTorpedoMediator()
+        torpedoMediator._handleTorpedoHits(quadrant=quadrant)
+
+        self.assertEqual(1, quadrant.klingonCount)
+        self.assertEqual(1, len(quadrant.klingons))
 
 
 def suite() -> TestSuite:
