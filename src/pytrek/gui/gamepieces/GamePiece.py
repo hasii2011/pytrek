@@ -51,9 +51,9 @@ class GamePiece(BaseGamePiece):
         sectorY: int = gameCoordinates.y
         #
         # because game coordinates are top L - R and down
-        # and game coordinates are 0-based
-        adjustSectorX: int = sectorX
-        adjustSectorY: int = (QUADRANT_ROWS - sectorY) - 1
+        # and game coordinates are 1-based
+        adjustSectorX: int = sectorX - 1
+        adjustSectorY: int = QUADRANT_ROWS - sectorY
 
         x = (adjustSectorX * QUADRANT_PIXEL_WIDTH) + HALF_QUADRANT_PIXEL_WIDTH
         y = (adjustSectorY * QUADRANT_PIXEL_HEIGHT) + HALF_QUADRANT_PIXEL_HEIGHT + QUADRANT_Y_ADJUSTMENT

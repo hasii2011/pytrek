@@ -86,15 +86,15 @@ class Quadrant:
         """
         if self._enterpriseCoordinates is not None:
 
-            oldEnterpriseRow = self._sectors[self._enterpriseCoordinates.y]
-            oldSector: Sector = oldEnterpriseRow[self._enterpriseCoordinates.x]
+            oldEnterpriseRow = self._sectors[self._enterpriseCoordinates.y - 1]
+            oldSector: Sector = oldEnterpriseRow[self._enterpriseCoordinates.x - 1]
             oldSector.type   = SectorType.EMPTY
             oldSector.sprite = None
 
         self.logger.debug(f"Placing enterprise @quadrant: {coordinates}")
 
-        sectorRow: SectorRow = self._sectors[coordinates.y]
-        sector: Sector = sectorRow[coordinates.x]
+        sectorRow: SectorRow = self._sectors[coordinates.y - 1]
+        sector: Sector = sectorRow[coordinates.x - 1]
 
         sector.type        = SectorType.ENTERPRISE
         sector.coordinates = coordinates
@@ -235,8 +235,8 @@ class Quadrant:
         Returns:  The sector at x,y
 
         """
-        sectorRow: SectorRow = self._sectors[sectorCoordinates.y]
-        sector:    Sector    = sectorRow[sectorCoordinates.x]
+        sectorRow: SectorRow = self._sectors[sectorCoordinates.y - 1]
+        sector:    Sector    = sectorRow[sectorCoordinates.x - 1]
 
         return sector
 
@@ -508,9 +508,9 @@ class Quadrant:
         return liveEnemies
 
     def _createQuadrant(self):
-        for y in range(QUADRANT_ROWS):
+        for y in range(1, QUADRANT_ROWS + 1):
             row: SectorRow = SectorRow([])
-            for x in range(QUADRANT_COLUMNS):
+            for x in range(1, QUADRANT_COLUMNS + 1):
 
                 coordinates: Coordinates = Coordinates(x=x, y=y)
                 sector: Sector = Sector(sprite=None, type=SectorType.EMPTY, coordinates=coordinates)

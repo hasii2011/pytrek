@@ -13,9 +13,9 @@ class TestGamePiece(ProjectTestBase):
     """
     """
 
-    def testGamePositionToScreenPositionZeroZero(self):
+    def testGamePositionToScreenPositionOneOne(self):
 
-        sectorCoordinates: Coordinates = Coordinates(x=0, y=0)
+        sectorCoordinates: Coordinates = Coordinates(x=1, y=1)
         arcadePoint:       ArcadePoint = GamePiece.gamePositionToScreenPosition(gameCoordinates=sectorCoordinates)
 
         self.logger.info(f'{arcadePoint=}')
@@ -23,9 +23,9 @@ class TestGamePiece(ProjectTestBase):
         expectedPoint: ArcadePoint = ArcadePoint(x=40.0, y=830.0)
         self.assertEqual(expectedPoint, arcadePoint, 'Calculation must have changed')
 
-    def testGamePositionToScreenPositionOneZero(self):
+    def testGamePositionToScreenPositionTwoOne(self):
 
-        sectorCoordinates: Coordinates = Coordinates(x=1, y=0)
+        sectorCoordinates: Coordinates = Coordinates(x=2, y=1)
         arcadePoint:       ArcadePoint = GamePiece.gamePositionToScreenPosition(gameCoordinates=sectorCoordinates)
 
         self.logger.info(f'{arcadePoint=}')
@@ -33,9 +33,9 @@ class TestGamePiece(ProjectTestBase):
         expectedPoint: ArcadePoint = ArcadePoint(x=120.0, y=830.0)
         self.assertEqual(expectedPoint, arcadePoint, 'Calculation must have changed')
 
-    def testGamePositionToScreenPositionZeroSeven(self):
+    def testGamePositionToScreenPositionOneEight(self):
 
-        sectorCoordinates: Coordinates = Coordinates(x=0, y=7)
+        sectorCoordinates: Coordinates = Coordinates(x=1, y=8)
         arcadePoint:       ArcadePoint = GamePiece.gamePositionToScreenPosition(gameCoordinates=sectorCoordinates)
 
         self.logger.info(f'{arcadePoint=}')

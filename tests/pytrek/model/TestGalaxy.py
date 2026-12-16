@@ -92,8 +92,8 @@ class TestGalaxy(ProjectTestBase):
         totalPlacedCommanders:      int = 0
         totalPlacedSuperCommanders: int = 0
 
-        for rowIdx in range(GALAXY_ROWS):
-            for colIdx in range(GALAXY_COLUMNS):
+        for rowIdx in range(1, GALAXY_ROWS + 1):
+            for colIdx in range(1, GALAXY_COLUMNS + 1):
                 coords:       Coordinates = Coordinates(x=colIdx, y=rowIdx)
                 quadrant:     Quadrant    = self._galaxy.getQuadrant(quadrantCoordinates=coords)
                 totalEnemies: int         = (

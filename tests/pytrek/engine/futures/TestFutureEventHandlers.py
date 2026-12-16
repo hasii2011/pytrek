@@ -30,10 +30,6 @@ from tests.ProjectTestBase import ProjectTestBase
 
 from pytrek.engine.futures.FutureEventHandlers import FutureEventHandlers
 
-
-MAX_LOOPS: int = 128
-
-
 class TestFutureEventHandlers(ProjectTestBase):
     """
     """
@@ -121,58 +117,35 @@ class TestFutureEventHandlers(ProjectTestBase):
         """
         Destroy all the StarBases and then try one more time
         """
-
         self.logger.debug(f'Before starbase count: {self._gameState.starBaseCount}')
-        quadrant:    Quadrant           = self._getATestEventQuadrant()
-        coordinates: Coordinates | None = quadrant.coordinates
 
-        self.logger.debug(f'After starbase count: {self._gameState.starBaseCount}')
-
-        fEvent:   FutureEvent = FutureEvent()
-
-        fEvent.type                = FutureEventType.SUPER_NOVA
-        fEvent.starDate            = self._gameState.starDate
-        fEvent.quadrantCoordinates = coordinates
-
-        gameState:         GameState = self._gameState
-        maxSearches:       int       = 0
-        saveStarBaseCount: int       = self._gameState.starBaseCount
+        saveStarBaseCount: int         = self._gameState.starBaseCount
+        gameState:         GameState   = self._gameState
+        fEvent:            FutureEvent = FutureEvent(type=FutureEventType.SUPER_NOVA, starDate=self._gameState.starDate)
 
         while self._gameState.starBaseCount > 0:
-            if maxSearches > MAX_LOOPS:
-                break
-            if coordinates is None:
-                self.logger.warning(f'Random starbase search failed try again')
-                coordinates = self._galaxy.getStarBaseCoordinates()
-                maxSearches += 1
-                continue
-            else:
-                fEvent.quadrantCoordinates = coordinates
-                self._eventHandlers.superNovaEventHandler(futureEvent=fEvent)
+            coordinates: Coordinates | None = self._galaxy.getStarBaseCoordinates()
+            self.assertIsNotNone(coordinates, 'Expected a remaining StarBase in the galaxy')
+            assert coordinates is not None
 
-                counts: str = (
-                    f'{coordinates=} '
-                    f'remainingKlingons={gameState.remainingKlingons} '
-                    f'remainingCommanders={gameState.remainingCommanders} '
-                    f'remainingSuperCommanders={gameState.remainingSuperCommanders} '
-                    f'starBaseCount={gameState.starBaseCount}'
-                )
-                self.logger.info(counts)
-                coordinates = self._galaxy.getStarBaseCoordinates()
-                maxSearches += 1
-
-        if maxSearches < MAX_LOOPS:
-            self.assertEqual(0, self._gameState.starBaseCount, 'Did not destroy all StarBases')
-
-            coordinates                = self._intelligence.generateQuadrantCoordinates()
-            fEvent.type                = FutureEventType.SUPER_NOVA
-            fEvent.starDate            = self._gameState.starDate
             fEvent.quadrantCoordinates = coordinates
-
             self._eventHandlers.superNovaEventHandler(futureEvent=fEvent)
-            self.assertEqual(0, self._gameState.starBaseCount, 'Should be zero all StarBases destroyed')
-        else:
-            self.logger.warning(f'Too many starbase searches;  testSuperNovaEventStarBaseDestroyedNeverNegative did not run')
+
+            counts: str = (
+                f'{coordinates=} '
+                f'remainingKlingons={gameState.remainingKlingons} '
+                f'remainingCommanders={gameState.remainingCommanders} '
+                f'remainingSuperCommanders={gameState.remainingSuperCommanders} '
+                f'starBaseCount={gameState.starBaseCount}'
+            )
+            self.logger.info(counts)
+
+        self.assertEqual(0, self._gameState.starBaseCount, 'Did not destroy all StarBases')
+        self.assertIsNone(self._galaxy.getStarBaseCoordinates(), 'Expected no remaining StarBases in the galaxy')
+
+        fEvent.quadrantCoordinates = self._intelligence.generateQuadrantCoordinates()
+        self._eventHandlers.superNovaEventHandler(futureEvent=fEvent)
+        self.assertEqual(0, self._gameState.starBaseCount, 'Should be zero all StarBases destroyed')
 
         self._gameState.starBaseCount = saveStarBaseCount
 
@@ -223,7 +196,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         COMMANDER_DESTROYS_BASE.
         """
         self._clearAllCommanders()
-        enterpriseCoords: Coordinates = Coordinates(x=0, y=0)
+        enterpriseCoords: Coordinates = Coordinates(x=4, y=4)
         sourceCoords:     Coordinates = Coordinates(x=1, y=1)
         targetCoords:     Coordinates = Coordinates(x=2, y=2)
 
@@ -262,7 +235,7 @@ class TestFutureEventHandlers(ProjectTestBase):
         out of the Enterprise quadrant to attack a distant StarBase.
         """
         self._clearAllCommanders()
-        enterpriseCoords: Coordinates = Coordinates(x=0, y=0)
+        enterpriseCoords: Coordinates = Coordinates(x=1, y=1)
         targetCoords:     Coordinates = Coordinates(x=3, y=3)
 
         self._gameState.currentQuadrantCoordinates = enterpriseCoords

@@ -13,6 +13,8 @@ from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import APPLICATION_NAME
 from pytrek.Constants import GAME_SETTINGS_FILE_NAME
+from pytrek.Constants import MIN_SECTOR_X_COORDINATE
+from pytrek.Constants import MIN_SECTOR_Y_COORDINATE
 
 from pytrek.engine.EnemyMovementMode import EnemyMovementMode
 from pytrek.engine.GameType import GameType
@@ -125,7 +127,7 @@ SECTION_DEVELOPER: ValueDescriptions = ValueDescriptions(
 SECTION_DEBUG: ValueDescriptions = ValueDescriptions(
     {
         KeyName('manualPlaceShipInQuadrant'):                ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
-        KeyName('manualSectorCoordinates'):                  ValueDescription(defaultValue='0,0',   deserializer=Coordinates.toCoordinates),
+        KeyName('manualSectorCoordinates'):                  ValueDescription(defaultValue=f'{MIN_SECTOR_X_COORDINATE},{MIN_SECTOR_Y_COORDINATE}', deserializer=Coordinates.toCoordinates),
         KeyName('addKlingons'):                              ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
         KeyName('klingonCount'):                             ValueDescription(defaultValue='1',     deserializer=SecureConversions.secureInteger),
         KeyName('addCommanders'):                            ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),

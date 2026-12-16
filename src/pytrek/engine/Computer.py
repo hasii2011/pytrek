@@ -68,9 +68,9 @@ class Computer(metaclass=SingletonV3):
         sectorY: int = gameCoordinates.y
         #
         # because game coordinates are top L - R and down
-        # and game coordinates are 0-based
-        adjustSectorX: int = sectorX
-        adjustSectorY: int = (QUADRANT_ROWS - sectorY) - 1
+        # and game coordinates are 1-based
+        adjustSectorX: int = sectorX - 1
+        adjustSectorY: int = QUADRANT_ROWS - sectorY
 
         xMargins = -12  # Font Fudge Factor
         yMargins = -12  # Font Fudge Factor
@@ -109,13 +109,20 @@ class Computer(metaclass=SingletonV3):
         return self.computeCoordinates(x=x, y=y)
 
     def computeCoordinates(self, x: float, y: float) -> Coordinates:
+        """
+        Converts Arcade screen (x, y) coordinates (origin at bottom-left) into
+        1-based top-down game coordinates (1..8).
 
+        gameX is shifted from 0..7 to 1..8 via + 1.
+        gameY is 0..7 from the bottom of the quadrant grid; QUADRANT_ROWS - gameY
+        flips it to 1..8 from the top (7 -> 1 for top row, 0 -> 8 for bottom row).
+        """
         adjustY: float = y - CONSOLE_SECTION_HEIGHT - COMMAND_SECTION_HEIGHT
 
-        gameX = int(floor(x // QUADRANT_PIXEL_WIDTH))
+        gameX = int(floor(x // QUADRANT_PIXEL_WIDTH)) + 1
         gameY = int(floor(adjustY // QUADRANT_PIXEL_HEIGHT))
 
-        adjustedGameY: int = (QUADRANT_ROWS - gameY) - 1
+        adjustedGameY: int = QUADRANT_ROWS - gameY
 
         coordinates = Coordinates(gameX, adjustedGameY)
 

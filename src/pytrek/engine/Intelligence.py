@@ -8,7 +8,6 @@ from logging import getLogger
 from collections import namedtuple
 
 from random import randint
-from random import randrange
 from random import random
 from random import choice
 
@@ -16,11 +15,15 @@ from math import log
 
 from codeallybasic.SingletonV3 import SingletonV3
 
-from pytrek.Constants import GALAXY_COLUMNS
-from pytrek.Constants import GALAXY_ROWS
+from pytrek.Constants import MAX_QUADRANT_X_COORDINATE
+from pytrek.Constants import MAX_QUADRANT_Y_COORDINATE
+from pytrek.Constants import MAX_SECTOR_X_COORDINATE
+from pytrek.Constants import MAX_SECTOR_Y_COORDINATE
 from pytrek.Constants import MINIMUM_SAFE_WARP_FACTOR
-from pytrek.Constants import QUADRANT_COLUMNS
-from pytrek.Constants import QUADRANT_ROWS
+from pytrek.Constants import MIN_QUADRANT_X_COORDINATE
+from pytrek.Constants import MIN_QUADRANT_Y_COORDINATE
+from pytrek.Constants import MIN_SECTOR_X_COORDINATE
+from pytrek.Constants import MIN_SECTOR_Y_COORDINATE
 
 from pytrek.engine.Direction import Direction
 from pytrek.engine.GameType import GameType
@@ -98,8 +101,8 @@ class Intelligence(metaclass=SingletonV3):
         """
         Generate a random set of sector coordinates
         """
-        x = randrange(QUADRANT_COLUMNS)
-        y = randrange(QUADRANT_ROWS)
+        x: int = randint(MIN_SECTOR_X_COORDINATE, MAX_SECTOR_X_COORDINATE)
+        y: int = randint(MIN_SECTOR_Y_COORDINATE, MAX_SECTOR_Y_COORDINATE)
 
         return Coordinates(x=x, y=y)
 
@@ -107,8 +110,8 @@ class Intelligence(metaclass=SingletonV3):
         """
         Generate a random set of quadrant coordinates
         """
-        x = randrange(GALAXY_COLUMNS)
-        y = randrange(GALAXY_ROWS)
+        x: int = randint(MIN_QUADRANT_X_COORDINATE, MAX_QUADRANT_X_COORDINATE)
+        y: int = randint(MIN_QUADRANT_Y_COORDINATE, MAX_QUADRANT_Y_COORDINATE)
 
         return Coordinates(x, y)
 

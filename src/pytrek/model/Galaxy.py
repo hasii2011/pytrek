@@ -135,8 +135,10 @@ class Galaxy(metaclass=SingletonV3):
 
     def getQuadrant(self, quadrantCoordinates: Coordinates) -> Quadrant:
 
-        quadrantRow: QuadrantRow = self.quadrants[quadrantCoordinates.y]
-        quadrant:    Quadrant    = quadrantRow[quadrantCoordinates.x]
+        assert quadrantCoordinates.valid(), f'Invalid quadrant coordinates: {quadrantCoordinates}'
+
+        quadrantRow: QuadrantRow = self.quadrants[quadrantCoordinates.y - 1]
+        quadrant:    Quadrant    = quadrantRow[quadrantCoordinates.x - 1]
 
         return quadrant
 
@@ -162,9 +164,9 @@ class Galaxy(metaclass=SingletonV3):
     def _createGalaxy(self):
 
         self.quadrants = GalaxyGrid([])
-        for y in range(GALAXY_ROWS):
+        for y in range(1, GALAXY_ROWS + 1):
             quadrantRow: QuadrantRow = QuadrantRow([])
-            for x in range(GALAXY_COLUMNS):
+            for x in range(1, GALAXY_COLUMNS + 1):
                 coordinates = Coordinates(x, y)
                 quadrant = Quadrant(coordinates)
                 quadrantRow.append(quadrant)
@@ -227,8 +229,8 @@ class Galaxy(metaclass=SingletonV3):
         coordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
         self.logger.debug(f'Current Quadrant set to: {coordinates}')
 
-        row: QuadrantRow = self.quadrants[coordinates.y]
-        self._currentQuadrant = row[coordinates.x]
+        row: QuadrantRow = self.quadrants[coordinates.y - 1]
+        self._currentQuadrant = row[coordinates.x - 1]
 
     def _getQuadrantTotalEnemies(self, quadrant: Quadrant) -> int:
         totalEnemies: int = quadrant.klingonCount + quadrant.commanderCount + quadrant.superCommanderCount
@@ -326,7 +328,7 @@ class Galaxy(metaclass=SingletonV3):
             quadRow = self.quadrants[y]
             for x in range(GALAXY_COLUMNS):
                 quadrant: Quadrant = quadRow[x]
-                self.logger.debug(f'Quadrant({x},{y}) Klingon Count: {quadrant.klingonCount}')
+                self.logger.debug(f'Quadrant({quadrant.coordinates}) Klingon Count: {quadrant.klingonCount}')
 
     def __configureTestWinningGame(self):
         """

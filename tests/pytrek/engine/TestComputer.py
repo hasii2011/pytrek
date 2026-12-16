@@ -99,31 +99,31 @@ class TestComputer(ProjectTestBase):
 
         self.assertEqual(expectedCoordinates, destinationCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_2_1(self):
+    def testKnownCoordinates_3_2(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=163, y=775)
-        expectedCoordinates: Coordinates = Coordinates(x=2, y=1)
+        expectedCoordinates: Coordinates = Coordinates(x=3, y=2)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_3_7(self):
+    def testKnownCoordinates_4_8(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=293, y=272)
-        expectedCoordinates: Coordinates = Coordinates(x=3, y=7)
+        expectedCoordinates: Coordinates = Coordinates(x=4, y=8)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_6_7(self):
+    def testKnownCoordinates_7_8(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=553, y=272)
-        expectedCoordinates: Coordinates = Coordinates(x=6, y=7)
+        expectedCoordinates: Coordinates = Coordinates(x=7, y=8)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
-    def testKnownCoordinates_6_2(self):
+    def testKnownCoordinates_7_3(self):
 
         actualCoordinates:   Coordinates = self.smarty.computeSectorCoordinates(x=553, y=650)
-        expectedCoordinates: Coordinates = Coordinates(x=6, y=2)
+        expectedCoordinates: Coordinates = Coordinates(x=7, y=3)
 
         self.assertEqual(expectedCoordinates, actualCoordinates, 'Computer is broken')
 
@@ -253,35 +253,35 @@ class TestComputer(ProjectTestBase):
     def testGalaxyArcadePosition_268_818(self):
 
         expectedArcade: ArcadePoint = ArcadePoint(x=268, y=818)
-        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=3, y=0))
+        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=4, y=1))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
     def testGalaxyArcadePosition_28_578(self):
 
         expectedArcade: ArcadePoint = ArcadePoint(x=28, y=578)
-        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=0, y=3))
+        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=1, y=4))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
     def testGalaxyArcadePosition_348_498(self):
 
         expectedArcade: ArcadePoint = ArcadePoint(x=348, y=498)
-        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=4, y=4))
+        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=5, y=5))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
     def testGalaxyArcadePosition_108_818(self):
 
         expectedArcade: ArcadePoint = ArcadePoint(x=108, y=818)
-        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=1, y=0))
+        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=2, y=1))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 
     def testGalaxyArcadePosition_588_258(self):
 
         expectedArcade: ArcadePoint = ArcadePoint(x=588, y=258)
-        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=7, y=7))
+        actualArcade:   ArcadePoint = Computer.gamePositionToScreenPoint(gameCoordinates=Coordinates(x=8, y=8))
 
         self.assertEqual(expectedArcade, actualArcade, 'Computer is broken')
 

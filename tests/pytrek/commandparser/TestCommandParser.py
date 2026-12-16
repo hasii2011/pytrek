@@ -140,7 +140,7 @@ class TestCommandParser(UnitTestBase):
     def testMoveAutomaticOutOfBoundsCoordinate(self):
 
         with self.assertRaises(InvalidCommandValueException):
-            self._processCommand('move automatic 3 7 5 8')
+            self._processCommand('move automatic 3 7 5 9')
 
     def testMoveAutoWithinQuadrant(self):
 

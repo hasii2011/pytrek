@@ -186,7 +186,7 @@ class TestEnemyMovementMode(ProjectTestBase):
 
         # Advance gameClock before entering quadrant to simulate mid-game warp arrival
         self._gameEngine.updateRealTimeClock(deltaTime=ADVANCE_CLOCK_SECONDS)
-        self._quadrantMediator.enterQuadrant(quadrant=quadrant, enterprise=enterprise, sectorCoordinates=Coordinates(0, 0))
+        self._quadrantMediator.enterQuadrant(quadrant=quadrant, enterprise=enterprise, sectorCoordinates=Coordinates(1, 1))
 
         arrivalCommanderPos: Coordinates = commander.gameCoordinates
 
@@ -214,8 +214,8 @@ class TestEnemyMovementMode(ProjectTestBase):
         commander: Commander   = quadrant.addCommander()
         pinnedPos: Coordinates = commander.gameCoordinates
 
-        for rowIdx in range(QUADRANT_ROWS):
-            for colIdx in range(QUADRANT_COLUMNS):
+        for rowIdx in range(1, QUADRANT_ROWS + 1):
+            for colIdx in range(1, QUADRANT_COLUMNS + 1):
                 coord: Coordinates = Coordinates(x=colIdx, y=rowIdx)
                 if coord != pinnedPos:
                     sector: Sector = quadrant.getSector(coord)
