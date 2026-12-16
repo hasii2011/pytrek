@@ -38,6 +38,7 @@ APPLICATION_NAME:        str = 'pytrek'
 THE_GREAT_MAC_PLATFORM:  str = 'darwin'
 GAME_SETTINGS_FILE_NAME: str = f'{APPLICATION_NAME}.ini'
 BACKUP_SUFFIX:           str = '.bak'
+FREEZE_FILE_SUFFIX:      str = '.trk'
 
 MIN_SECTOR_X_COORDINATE: int = 1
 MAX_SECTOR_X_COORDINATE: int = QUADRANT_COLUMNS

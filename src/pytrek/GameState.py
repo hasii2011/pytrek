@@ -16,6 +16,7 @@ from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import APPLICATION_NAME
 from pytrek.Constants import DEPLETED_ENEMIES_REMAINING_TIME
+from pytrek.Constants import FREEZE_FILE_SUFFIX
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.model.Coordinates import Coordinates
@@ -26,7 +27,7 @@ from pytrek.engine.ShipCondition import ShipCondition
 
 from pytrek.settings.GameSettings import GameSettings
 
-GAME_STATE_FILE_NAME: str = 'GameState.json'
+GAME_STATE_FILE_NAME: str = f'GameState{FREEZE_FILE_SUFFIX}'
 
 SINGLE_SUPER_COMMANDER_COUNT: int = 1
 
@@ -336,24 +337,41 @@ class GameState(metaclass=SingletonV3):
             if self._remainingGameTime < DEPLETED_ENEMIES_REMAINING_TIME:
                 self._remainingGameTime = DEPLETED_ENEMIES_REMAINING_TIME
 
-    def saveState(self):
+    def getSaveFileName(self, saveName: str = '') -> Path:
+        """
+        Resolves the save file path in $HOME/.config/pytrek.
+
+        Args:
+            saveName: Optional save slot name (defaults to GAME_STATE_FILE_NAME when empty)
+
+        Returns:
+            Fully qualified Path to the freeze file (using FREEZE_FILE_SUFFIX)
+        """
+        if saveName == '':
+            return self.gameStateFileName
+
+        cleanName: str = saveName.removesuffix(FREEZE_FILE_SUFFIX)
+        configPath: Path = self._configurationLocator.applicationPath(applicationName=APPLICATION_NAME)
+        return configPath / f'{cleanName}{FREEZE_FILE_SUFFIX}'
+
+    def saveState(self, saveName: str = ''):
         """
 
         """
 
-        fqFileName: Path = self.gameStateFileName
+        fqFileName: Path = self.getSaveFileName(saveName=saveName)
 
         gameStateJson: str = jsonDumps(self.toJson(), indent=4)
 
         with fqFileName.open(mode='w') as fd:
             fd.write(gameStateJson)
 
-    def restoreState(self):
+    def restoreState(self, saveName: str = ''):
         """
 
         """
 
-        fqFileName: Path = self.gameStateFileName
+        fqFileName: Path = self.getSaveFileName(saveName=saveName)
         with fqFileName.open(mode='r') as fd:
             gameStateStr: str = fd.read()
 
@@ -374,6 +392,8 @@ class GameState(metaclass=SingletonV3):
             'remainingCommanders':        self.remainingCommanders,
             'remainingSuperCommanders':   self.remainingSuperCommanders,
             'torpedoCount':               self.torpedoCount,
+            'warpFactor':                 self.warpFactor,
+            'baseAttackUnderway':         self.baseAttackUnderway,
             'shipCondition':              self.shipCondition.name,
             'playerType':                 self.playerType.name,
             'gameType':                   self.gameType.name,
@@ -397,6 +417,10 @@ class GameState(metaclass=SingletonV3):
         self.remainingCommanders        = int(gStateDict['remainingCommanders'])
         self.remainingSuperCommanders   = int(gStateDict['remainingSuperCommanders'])
         self.torpedoCount               = int(gStateDict['torpedoCount'])
+        if 'warpFactor' in gStateDict:
+            self.warpFactor = int(gStateDict['warpFactor'])
+        if 'baseAttackUnderway' in gStateDict:
+            self.baseAttackUnderway = bool(gStateDict['baseAttackUnderway'])
 
         if 'remainingResources' in gStateDict:
             self.remainingResources = float(gStateDict['remainingResources'])

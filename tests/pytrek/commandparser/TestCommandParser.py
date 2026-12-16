@@ -150,6 +150,34 @@ class TestCommandParser(UnitTestBase):
         self.assertEqual(expectedSectorCoordinates,   parsedCommand.automaticMoveData.sectorCoordinates, 'Invalid Sector')
         self.assertTrue(parsedCommand.automaticMoveData.sectorMove, 'This IS a sector move')
 
+    def testFreezeDefault(self):
+        parsedCommand: ParsedCommand = self._processCommand('freeze')
+        self.assertEqual(CommandType.Freeze, parsedCommand.commandType)
+        self.assertEqual('', parsedCommand.saveFileName)
+
+    def testFreezeNamedPreservesCase(self):
+        parsedCommand: ParsedCommand = self._processCommand('freeze MyCampaign')
+        self.assertEqual(CommandType.Freeze, parsedCommand.commandType)
+        self.assertEqual('MyCampaign', parsedCommand.saveFileName)
+
+    def testFrozenDefault(self):
+        parsedCommand: ParsedCommand = self._processCommand('frozen')
+        self.assertEqual(CommandType.Frozen, parsedCommand.commandType)
+        self.assertEqual('', parsedCommand.saveFileName)
+
+    def testFrozenNamedPreservesCase(self):
+        parsedCommand: ParsedCommand = self._processCommand('frozen MyCampaign')
+        self.assertEqual(CommandType.Frozen, parsedCommand.commandType)
+        self.assertEqual('MyCampaign', parsedCommand.saveFileName)
+
+    def testFreezeAbbreviationRejected(self):
+        with self.assertRaises(InvalidCommandException):
+            self._processCommand('fr')
+
+    def testFreezeInvalidPathRejected(self):
+        with self.assertRaises(InvalidCommandValueException):
+            self._processCommand('freeze ../bad')
+
     def _processCommand(self, commandStr: str) -> ParsedCommand:
 
         commandParser: CommandParser = CommandParser()

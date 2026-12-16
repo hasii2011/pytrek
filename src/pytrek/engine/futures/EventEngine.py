@@ -1,4 +1,5 @@
 
+from typing import Any
 from typing import Dict
 from typing import NewType
 
@@ -21,6 +22,8 @@ from pytrek.engine.futures.FutureEventType import FutureEventType
 from pytrek.GameState import GameState
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
+
+from pytrek.model.Coordinates import Coordinates
 
 from pytrek.settings.GameSettings import GameSettings
 
@@ -112,6 +115,49 @@ class EventEngine(metaclass=SingletonV3):
         Pauses periodic event checking when the game has ended.
         """
         arcadeUnschedule(self._doEventChecking)
+
+    def saveGame(self) -> Dict[str, Any]:
+        """
+        Serializes all scheduled events in _eventMap to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary mapping each FutureEventType name to its serialized state
+        """
+        eventsData: Dict[str, Any] = {}
+        for eventType, futureEvent in self._eventMap.items():
+            coordsData: Dict[str, Any] | None = None
+            if futureEvent.quadrantCoordinates is not None:
+                coordsData = futureEvent.quadrantCoordinates.toJson()
+            eventsData[eventType.name] = {
+                'starDate':            futureEvent.starDate,
+                'schedulable':         futureEvent.schedulable,
+                'quadrantCoordinates': coordsData,
+            }
+        return eventsData
+
+    def reloadGame(self, eventData: Dict[str, Any]):
+        """
+        Restores scheduled events in-place from saved JSON data and re-attaches callbacks.
+
+        Args:
+            eventData: Saved event dictionary produced by saveGame()
+        """
+        for eventType in FutureEventType:
+            if eventType == FutureEventType.SPY:
+                continue
+
+            futureEvent: FutureEvent = self._createTemplateEvent(eventType=eventType)
+            if eventType.name in eventData:
+                entry: Dict[str, Any] = eventData[eventType.name]
+                futureEvent.starDate    = float(entry['starDate'])
+                futureEvent.schedulable = bool(entry['schedulable'])
+                coordsData: Dict[str, Any] | None = entry.get('quadrantCoordinates')
+                if coordsData is not None:
+                    futureEvent.quadrantCoordinates = Coordinates(x=int(coordsData['x']), y=int(coordsData['y']))
+                else:
+                    futureEvent.quadrantCoordinates = None
+
+            self._eventMap[eventType] = futureEvent
 
     def _doEventChecking(self, deltaTime: float):
         """
@@ -216,6 +262,20 @@ class EventEngine(metaclass=SingletonV3):
             futureEvent.schedulable = False
 
         return futureEvent
+
+    def _createTemplateEvent(self, eventType: FutureEventType) -> FutureEvent:
+        """
+        Creates a FutureEvent with its handler callback attached for eventType.
+        """
+        if eventType == FutureEventType.SUPER_NOVA:
+            return self._eventCreator.createSuperNovaEvent()
+        if eventType == FutureEventType.COMMANDER_ATTACKS_BASE:
+            return self._eventCreator.createCommanderAttacksBaseEvent()
+        if eventType == FutureEventType.COMMANDER_DESTROYS_BASE:
+            return self._eventCreator.createCommanderDestroysBaseEvent()
+        if eventType == FutureEventType.TRACTOR_BEAM:
+            return self._eventCreator.createTractorBeamEvent()
+        return FutureEvent(eventType)
 
     def __repr__(self):
 

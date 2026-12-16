@@ -68,7 +68,7 @@ Shortest abbreviation:  D
   You may not dock while in standard orbit around a planet.
 
   Star-bases have their own deflector shields, so you are completely
-  safe from phaser attack while docked.  You are also safe from
+  safe from Phaser attack while docked.  You are also safe from
   long-range tractor beams.
 
   Star-bases also have both short and long range sensors, which you can
@@ -182,5 +182,28 @@ Full command:  REST <NUMBER OF STAR DATES>
   It is not generally advisable to rest while you are under attack by
   Klingons.
 
+
+**********
+* FREEZE *
+**********
+Mnemonic:  FREEZE
+(no abbreviation)
+Full command:  FREEZE <FILE NAME>
+The purpose of the FREEZE command is to allow a player to save the
+current state of the game, so that it can be finished later. A
+plaque may not be generated from a frozen game. A file with the
+specified <file name> and type '.trk' is created (if necessary) in
+the current directory, and all pertinent information about the game
+is written to that file. The game may be continued as usual or be
+terminated at the user's option.
+
+
+To restart a game created by the “FREEZE” command, the user need only
+type “FROZEN” in response to the initial question about the type of
+game desired, followed by the <file name>.
+
+**********
+*        *
+**********
 
 Left Mouse click - invokes impulse travel within the quadrant

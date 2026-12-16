@@ -1,4 +1,5 @@
 
+from typing import Any
 from typing import Dict
 
 from logging import Logger
@@ -96,6 +97,38 @@ class DeviceManager(metaclass=SingletonV3):
 
         self.logger.debug(f"set damage deviceType: {deviceType}, damageValue: {damageValue}")
         self.deviceMap[deviceType].damage = damageValue
+
+    def saveGame(self) -> Dict[str, Any]:
+        """
+        Serializes all device statuses and damage levels to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary mapping each DeviceType name to its status and damage
+        """
+        devicesData: Dict[str, Any] = {}
+        for deviceType, device in self.deviceMap.items():
+            devicesData[deviceType.name] = {
+                'deviceStatus': device.deviceStatus.name,
+                'damage':       device.damage,
+            }
+        return devicesData
+
+    def reloadGame(self, deviceData: Dict[str, Any]):
+        """
+        Restores all device statuses and damage levels in-place from saved JSON data.
+
+        Args:
+            deviceData: Saved device dictionary produced by saveGame()
+        """
+        for deviceType in DeviceType:
+            device: Device = self.deviceMap[deviceType]
+            if deviceType.name in deviceData:
+                entry: Dict[str, Any] = deviceData[deviceType.name]
+                device.deviceStatus   = DeviceStatus[entry['deviceStatus']]
+                device.damage         = float(entry['damage'])
+            else:
+                device.deviceStatus = DeviceStatus.Up
+                device.damage       = 0.0
 
     def _reportRepair(self, device: Device, repairUnits: float):
 

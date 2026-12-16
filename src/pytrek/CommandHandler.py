@@ -1,9 +1,17 @@
 
+from typing import Any
+from typing import Dict
 from typing import cast
 from typing import TYPE_CHECKING
 
 from logging import Logger
 from logging import getLogger
+
+from json import JSONDecodeError
+from json import dumps as jsonDumps
+from json import loads as jsonLoads
+
+from pathlib import Path
 
 from arcade import exit as arcadeExit
 
@@ -95,8 +103,10 @@ class CommandHandler:
                 self._gameEngine.resetOperationTime()
             case CommandType.Event:
                 self._triggerEvent(parsedCommand.eventToTrigger)
-            case CommandType.Save:
-                self._saveGame()
+            case CommandType.Freeze:
+                self._freezeGame(saveName=parsedCommand.saveFileName)
+            case CommandType.Frozen:
+                self._frozenGame(saveName=parsedCommand.saveFileName)
             case CommandType.Quit:
                 arcadeExit()
             case _:
@@ -160,9 +170,59 @@ class CommandHandler:
         helpView: HelpView = HelpView(completeCallback=self._switchViewBack)
         self._view.window.show_view(helpView)
 
-    def _saveGame(self):
-        self._gameState.saveState()
-        self._view.messageConsoleSection.displayMessage('Game saved !!')
+    def _freezeGame(self, saveName: str = ''):
+
+        savePath: Path = self._gameState.getSaveFileName(saveName=saveName)
+        savePath.parent.mkdir(parents=True, exist_ok=True)
+
+        saveData: Dict[str, Any] = {
+            'gameState':  self._gameState.toJson(),
+            'galaxy':     self._galaxy.saveGame(),
+            'devices':    self._deviceManager.saveGame(),
+            'events':     self._eventEngine.saveGame(),
+            'gameEngine': self._gameEngine.saveGame(),
+        }
+        with savePath.open(mode='w') as fd:
+            fd.write(jsonDumps(saveData, indent=4))
+
+        self._view.messageConsoleSection.displayMessage(f'Game frozen to {savePath.name}')
+
+    def _frozenGame(self, saveName: str = ''):
+
+        savePath: Path = self._gameState.getSaveFileName(saveName=saveName)
+        if not savePath.exists():
+            self._view.messageConsoleSection.displayMessage(f'Frozen game not found: {savePath.name}')
+            return
+
+        try:
+            with savePath.open(mode='r') as fd:
+                saveData: Dict[str, Any] = jsonLoads(fd.read())
+        except (OSError, JSONDecodeError) as e:
+            self.logger.error(f'Failed to thaw frozen game {savePath}: {e}')
+            self._view.messageConsoleSection.displayMessage(f'Failed to thaw frozen game: {savePath.name}')
+            return
+
+        if 'galaxy' not in saveData or 'gameState' not in saveData:
+            self._view.messageConsoleSection.displayMessage(f'Invalid frozen game format: {savePath.name}')
+            return
+
+        self._gameEngine.reloadGame(saveData['gameEngine'])
+        self._gameState.fromDictionary(saveData['gameState'])
+        self._galaxy.reloadGame(saveData['galaxy'])
+        self._deviceManager.reloadGame(saveData['devices'])
+        self._eventEngine.reloadGame(saveData['events'])
+
+        self._view.galaxySection.enabled              = False
+        self._view.longRangeSensorScanSection.enabled = False
+        self._view.deviceStatusSection.enabled        = False
+        self._view.gameOverSection.enabled            = False
+
+        self._quadrantMediator.enterQuadrant(
+            quadrant=self._galaxy.currentQuadrant,
+            enterprise=self._gameState.enterprise,
+            sectorCoordinates=self._gameState.currentSectorCoordinates
+        )
+        self._view.messageConsoleSection.displayMessage(f'Game thawed from {savePath.name}')
 
     def _triggerEvent(self, eventToTrigger: FutureEventType):
         self._eventEngine.debugFireEvent(eventType=eventToTrigger)

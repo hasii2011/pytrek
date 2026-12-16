@@ -36,8 +36,8 @@ DAMAGES_CMD: CommandPattern = CommandPattern('^da|^damages')
 CHART_CMD:   CommandPattern = CommandPattern('^c|^chart')
 HELP_CMD:    CommandPattern = CommandPattern('^help')
 DOCK_CMD:    CommandPattern = CommandPattern('^d|^dock')
-SAVE_CMD:    CommandPattern = CommandPattern('^sa|^save')
-LOAD_CMD:    CommandPattern = CommandPattern('^lo|^load')
+FREEZE_CMD:  CommandPattern = CommandPattern('^freeze\\b')
+FROZEN_CMD:  CommandPattern = CommandPattern('^frozen\\b')
 QUIT_CMD:    CommandPattern = CommandPattern('^q|^quit')
 #
 # The following is for debugging events;  Requires that the debugEvents key
@@ -61,7 +61,8 @@ PatternToCommandType: Dict[CommandPattern, CommandType] = {
     CHART_CMD:   CommandType.Chart,
     HELP_CMD:    CommandType.Help,
     DOCK_CMD:    CommandType.Dock,
-    SAVE_CMD:    CommandType.Save,
+    FREEZE_CMD:  CommandType.Freeze,
+    FROZEN_CMD:  CommandType.Frozen,
     EVENT_CMD:   CommandType.Event,
     QUIT_CMD:    CommandType.Quit
 }
@@ -76,9 +77,9 @@ class CommandParser:
 
     The various `_parseXXXCommand` methods may throw an `InvalidCommandValueException` if the command values
     are invalid.  For example, inputting non-numeric input to the `rest` command or inputting an
-    invalid coordinate pair to the `move`
+    invalid coordinate pair to the `move` command
 
-    The `move` may also throw an `InvalidCommandException` if its subcommand is not valid.
+    The `move` command may also throw an `InvalidCommandException` if its subcommand is not valid.
 
     """
     def __init__(self, asciiMode: bool = False):
@@ -114,8 +115,10 @@ class CommandParser:
                 pass            # nothing else to do
             case CommandType.Dock:
                 pass            # nothing else to do
-            case CommandType.Save:
-                pass            # nothing else to do
+            case CommandType.Freeze:
+                self._parseFreeze(rawCommandStr=commandStr, parsedCommand=parsedCommand)
+            case CommandType.Frozen:
+                self._parseFrozen(rawCommandStr=commandStr, parsedCommand=parsedCommand)
             case CommandType.Quit:
                 pass            # nothing else to do
             case CommandType.Event:
@@ -252,6 +255,61 @@ class CommandParser:
             raise InvalidCommandValueException(message=errorMessage)
 
         return integerValue
+
+    def _parseFreeze(self, rawCommandStr: str, parsedCommand: ParsedCommand):
+        """
+        Parses optional freeze file name from 'freeze [name]'.
+
+        Args:
+            rawCommandStr: Original command string (preserves file name casing)
+            parsedCommand: ParsedCommand to populate with saveFileName
+        """
+        parsedCommand.saveFileName = self.__parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: freeze [name]')
+
+    def _parseFrozen(self, rawCommandStr: str, parsedCommand: ParsedCommand):
+        """
+        Parses optional freeze file name from 'frozen [name]'.
+
+        Args:
+            rawCommandStr: Original command string (preserves file name casing)
+            parsedCommand: ParsedCommand to populate with saveFileName
+        """
+        parsedCommand.saveFileName = self.__parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: frozen [name]')
+
+    def __parseSaveFileName(self, rawCommandStr: str, usage: str) -> str:
+        """
+        Extracts and validates an optional freeze file name from a command string.
+
+        Args:
+            rawCommandStr: Original command string (preserves file name casing)
+            usage:         Usage message to raise if extra arguments are provided
+
+        Returns:
+            Validated freeze file name, or empty string if omitted
+        """
+
+        splitCmd: List[str] = rawCommandStr.strip().split()
+        if len(splitCmd) > 2:
+            raise InvalidCommandValueException(message=usage)
+
+        if len(splitCmd) == 2:
+            saveName: str = splitCmd[1]
+            if self._isValidFreezeFileName(fileName=saveName) is False:
+                raise InvalidCommandValueException(message=f'Invalid save name: {saveName}')
+            return saveName
+
+        return ''
+
+    def _isValidFreezeFileName(self, fileName: str) -> bool:
+        """
+        Guards against path traversal and subdirectories in the freeze file name
+        (such as freeze ../../foo or freeze sub/dir), ensuring .trk files can only
+        be written to or read from $HOME/.config/pytrek/ rather than arbitrary
+        filesystem paths.
+        """
+        if '/' in fileName or '\\' in fileName or '..' in fileName:
+            return False
+        return True
 
     def _parseManualMoveSubcommand(self, splitCmd: List[str]) -> ManualMoveData:
         """

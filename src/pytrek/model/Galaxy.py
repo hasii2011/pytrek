@@ -1,4 +1,6 @@
 
+from typing import Any
+from typing import Dict
 from typing import List
 from typing import cast
 from typing import NewType
@@ -141,6 +143,41 @@ class Galaxy(metaclass=SingletonV3):
         quadrant:    Quadrant    = quadrantRow[quadrantCoordinates.x - 1]
 
         return quadrant
+
+    def saveGame(self) -> Dict[str, Any]:
+        """
+        Serializes all 64 quadrants and the current quadrant coordinates to a dictionary.
+
+        Returns:
+            Dictionary containing currentQuadrantCoordinates and quadrants grid
+        """
+        quadrantsData: List[List[Dict[str, Any]]] = []
+        for quadrantRow in self.quadrants:
+            rowData: List[Dict[str, Any]] = []
+            for quadrant in quadrantRow:
+                rowData.append(quadrant.saveGame())
+            quadrantsData.append(rowData)
+
+        return {
+            'currentQuadrantCoordinates': self._currentQuadrant.coordinates.toJson(),
+            'quadrants':                  quadrantsData,
+        }
+
+    def reloadGame(self, galaxyData: Dict[str, Any]):
+        """
+        Restores all 64 quadrants and currentQuadrant in-place from saved JSON data.
+
+        Args:
+            galaxyData: Saved galaxy dictionary produced by saveGame()
+        """
+        quadrantsData: List[List[Dict[str, Any]]] = galaxyData['quadrants']
+        for rowIdx, rowData in enumerate(quadrantsData):
+            for colIdx, quadrantData in enumerate(rowData):
+                self.quadrants[rowIdx][colIdx].reloadGame(quadrantData)
+
+        currentCoordDict: Dict[str, Any] = galaxyData['currentQuadrantCoordinates']
+        currentCoords:    Coordinates    = Coordinates(x=int(currentCoordDict['x']), y=int(currentCoordDict['y']))
+        self._currentQuadrant = self.getQuadrant(quadrantCoordinates=currentCoords)
 
     def _addEnemies(self):
 

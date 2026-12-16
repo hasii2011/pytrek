@@ -1,4 +1,7 @@
 
+from typing import Any
+from typing import Dict
+
 from logging import Logger
 from logging import getLogger
 
@@ -96,6 +99,28 @@ class GameEngine(metaclass=SingletonV3):
 
     def resetOperationTime(self):
         self._gameState.opTime = 0.0
+
+    def saveGame(self) -> Dict[str, Any]:
+        """
+        Serializes GameEngine real-time clock state to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary containing gameClock and accumulatedDelta
+        """
+        return {
+            'gameClock':        self._gameClock,
+            'accumulatedDelta': self._accumulatedDelta,
+        }
+
+    def reloadGame(self, engineData: Dict[str, Any]):
+        """
+        Restores GameEngine real-time clock state in-place from saved JSON data.
+
+        Args:
+            engineData: Saved engine dictionary produced by saveGame()
+        """
+        self._gameClock        = float(engineData['gameClock'])
+        self._accumulatedDelta = float(engineData['accumulatedDelta'])
 
     def impulse(self, newCoordinates: Coordinates, quadrant: Quadrant, enterprise: Enterprise):
         """

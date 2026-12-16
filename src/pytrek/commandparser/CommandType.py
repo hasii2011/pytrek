@@ -6,7 +6,6 @@ class CommandType(Enum):
     Abandon   = 'Abandon'
     Chart     = 'Chart'
     Capture   = 'Capture'
-    Call      = 'Call'      # (for help)
     Cloak     = 'Cloak'
     Computer  = 'Computer'
     Crystals  = 'Crystals'
@@ -14,7 +13,8 @@ class CommandType(Enum):
     DeathRay  = 'DeathRay'
     Destruct  = 'Destruct'
     Dock      = 'Dock'
-    Freeze    = 'Freeze'        # Changed to save and load
+    Freeze    = 'Freeze'
+    Frozen    = 'Frozen'
     Impulse   = 'Impulse'
     Mine      = 'Mine'
     Move      = 'Move'
@@ -34,8 +34,6 @@ class CommandType(Enum):
     Status    = 'Status'
     Warp      = 'Warp'
     Help      = 'Help'
-    Save      = 'Save'
-    Load      = 'Load'
     Transport      = 'Transport'
     ShortScan      = 'ShortRangeScan'
     LongRangeScan  = 'LongRangeScan'

@@ -37,3 +37,4 @@ class ParsedCommand:
 
     numberOfPhotonTorpedoesToFire: int = 0
     eventToTrigger:                FutureEventType = FutureEventType.NOT_SET
+    saveFileName:                  str             = ''

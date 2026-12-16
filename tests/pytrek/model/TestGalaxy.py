@@ -1,4 +1,6 @@
 
+from typing import Any
+from typing import Dict
 from typing import List
 
 from unittest import TestSuite
@@ -116,6 +118,21 @@ class TestGalaxy(ProjectTestBase):
         self.assertEqual(self._gameState.remainingKlingons, totalPlacedKlingons)
         self.assertEqual(self._gameState.remainingCommanders, totalPlacedCommanders)
         self.assertEqual(self._gameState.remainingSuperCommanders, totalPlacedSuperCommanders)
+
+    def testSaveAndReloadGameRoundTrip(self):
+
+        savedCurrentCoords: Coordinates = self._galaxy.currentQuadrant.coordinates
+        savedKlingons:      int         = self._galaxy.currentQuadrant.klingonCount
+        savedData:          Dict[str, Any] = self._galaxy.saveGame()
+
+        self.resetSingletons()
+        GameSettings()
+        GameState()
+        reloadedGalaxy: Galaxy = Galaxy()
+        reloadedGalaxy.reloadGame(galaxyData=savedData)
+
+        self.assertEqual(savedCurrentCoords, reloadedGalaxy.currentQuadrant.coordinates)
+        self.assertEqual(savedKlingons, reloadedGalaxy.currentQuadrant.klingonCount)
 
 
 def suite() -> TestSuite:

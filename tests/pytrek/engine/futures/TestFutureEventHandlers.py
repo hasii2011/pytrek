@@ -1,4 +1,7 @@
 
+from typing import Any
+from typing import Dict
+
 from unittest import TestSuite
 from unittest import main as unitTestMain
 
@@ -7,6 +10,9 @@ from pytrek.GameState import GameState
 from pytrek.engine.Computer import Computer
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
+from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceStatus import DeviceStatus
+from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.futures.EventEngine import EventEngine
 from pytrek.engine.futures.FutureEvent import FutureEvent
 from pytrek.engine.futures.FutureEventType import FutureEventType
@@ -324,6 +330,46 @@ class TestFutureEventHandlers(ProjectTestBase):
         self.assertEqual(beforeStarBases - 1, self._gameState.starBaseCount, 'StarBase count should decrement by 1')
         self.assertEqual(SectorType.EMPTY, targetQuadrant.getSector(starBaseCoords).type, 'Destroyed StarBase sector should be EMPTY')
         self.assertEqual(0.0, self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE).starDate, 'Destroy event must be unscheduled')
+
+    def testSaveAndReloadDeviceManagerEventEngineAndGameEngine(self):
+        """
+        Verify DeviceManager, EventEngine (with callback re-attachment), and
+        GameEngine real-time clock survive saveGame/reloadGame round-trips.
+        """
+        deviceManager: DeviceManager = DeviceManager()
+        deviceManager.setDeviceDamage(DeviceType.WarpEngines, 4.5)
+        deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Damaged)
+        savedDevices: Dict[str, Any] = deviceManager.saveGame()
+
+        self._gameEngine.updateRealTimeClock(deltaTime=12.5)
+        savedEngine: Dict[str, Any] = self._gameEngine.saveGame()
+
+        targetCoords: Coordinates = Coordinates(x=2, y=3)
+        scheduledEvent: FutureEvent = FutureEvent(
+            type=FutureEventType.COMMANDER_DESTROYS_BASE,
+            starDate=self._gameState.starDate + 5.0,
+            quadrantCoordinates=targetCoords,
+            schedulable=True
+        )
+        self._eventEngine.scheduleEvent(scheduledEvent)
+        savedEvents: Dict[str, Any] = self._eventEngine.saveGame()
+
+        # Mutate in-place, then reload
+        deviceManager.setDeviceDamage(DeviceType.WarpEngines, 0.0)
+        deviceManager.setDeviceStatus(DeviceType.WarpEngines, DeviceStatus.Up)
+        deviceManager.reloadGame(deviceData=savedDevices)
+        self.assertAlmostEqual(4.5, deviceManager.getDeviceDamage(DeviceType.WarpEngines))
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.WarpEngines))
+
+        self._gameEngine.updateRealTimeClock(deltaTime=100.0)
+        self._gameEngine.reloadGame(engineData=savedEngine)
+        self.assertAlmostEqual(12.5, self._gameEngine.gameClock)
+
+        self._eventEngine.unScheduleEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
+        self._eventEngine.reloadGame(eventData=savedEvents)
+        reloadedEvent: FutureEvent = self._eventEngine.getEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
+        self.assertEqual(targetCoords, reloadedEvent.quadrantCoordinates)
+        self.assertIsNotNone(reloadedEvent.callback)
 
     def _clearAllCommanders(self):
         for quadrantRow in self._galaxy.quadrants:

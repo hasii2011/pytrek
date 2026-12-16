@@ -1,7 +1,9 @@
 
+from typing import Any
+from typing import Dict
 from typing import List
-from typing import NewType
 from typing import cast
+from typing import NewType
 
 from logging import Logger
 from logging import getLogger
@@ -416,6 +418,72 @@ class Quadrant:
         elif isinstance(enemy, SuperCommander):
             self._superCommanderCount -= 1
 
+    def saveGame(self) -> Dict[str, Any]:
+        """
+        Serializes this quadrant's state to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary containing scanned/supernova flags, starbase, planet, and enemies
+        """
+        starBaseCoordsData: Dict[str, Any] | None = None
+        if self._starBaseCoordinates is not None:
+            starBaseCoordsData = self._starBaseCoordinates.toJson()
+
+        planetData: Dict[str, Any] | None = None
+        if self._planet is not None:
+            planetData = {
+                'planetType':  self._planet.planetType.name,
+                'coordinates': self._planet.gameCoordinates.toJson(),
+            }
+
+        return {
+            'coordinates':         self._coordinates.toJson(),
+            'scanned':             self._scanned,
+            'hasSuperNova':        self._hasSuperNova,
+            'hasStarBase':         self._hasStarBase,
+            'starBaseCoordinates': starBaseCoordsData,
+            'hasPlanet':           self._hasPlanet,
+            'planet':              planetData,
+            'klingons':            self._serializeEnemies(self._klingons),
+            'commanders':          self._serializeEnemies(self._commanders),
+            'superCommanders':     self._serializeEnemies(self._superCommanders),
+        }
+
+    def reloadGame(self, quadrantData: Dict[str, Any]):
+        """
+        Restores this quadrant's state in-place from a saved JSON dictionary.
+
+        Args:
+            quadrantData: Saved quadrant dictionary produced by saveGame()
+        """
+        self._clearQuadrantState()
+
+        self._scanned      = bool(quadrantData['scanned'])
+        self._hasSuperNova = bool(quadrantData['hasSuperNova'])
+
+        starBaseCoordsData: Dict[str, Any] | None = quadrantData.get('starBaseCoordinates')
+        if bool(quadrantData['hasStarBase']) is True and starBaseCoordsData is not None:
+            sbCoords: Coordinates = self._coordsFromDict(starBaseCoordsData)
+            sbSector: Sector      = self.getSector(sbCoords)
+            sbSector.type         = SectorType.STARBASE
+            self._starBaseCoordinates = sbCoords
+            self._starBase            = StarBase(sectorCoordinates=sbCoords)
+            sbSector.sprite           = self._starBase
+            self._hasStarBase         = True
+
+        planetData: Dict[str, Any] | None = quadrantData.get('planet')
+        if bool(quadrantData['hasPlanet']) is True and planetData is not None:
+            planetCoords: Coordinates = self._coordsFromDict(planetData['coordinates'])
+            planetType:   PlanetType  = PlanetType[planetData['planetType']]
+            planetSector: Sector      = self.getSector(planetCoords)
+            planetSector.type         = SectorType.PLANET
+            self._planet              = Planet(planetType=planetType, sectorCoordinates=planetCoords)
+            self._hasPlanet           = True
+
+        self._reloadEnemies(enemyListData=quadrantData['klingons'],        sectorType=SectorType.KLINGON)
+        self._reloadEnemies(enemyListData=quadrantData['commanders'],      sectorType=SectorType.COMMANDER)
+        self._reloadEnemies(enemyListData=quadrantData['superCommanders'], sectorType=SectorType.SUPER_COMMANDER)
+
     def _placeAKlingon(self) -> Klingon:
         """
         Creates an enemy and places it at a random empty sector
@@ -517,6 +585,91 @@ class Quadrant:
                 row.append(sector)
                 self.logger.debug(f'Created empty sector ({x},{y})')
             self._sectors.append(row)
+
+    def _clearQuadrantState(self):
+        """
+        Clears all sector contents, sprites, and enemy/object references in-place.
+        """
+        for enemy in self._klingons + self._commanders + self._superCommanders:
+            enemy.remove_from_sprite_lists()
+
+        if self._starBase is not None:
+            self._starBase.remove_from_sprite_lists()
+
+        self._klingons            = Enemies([])
+        self._commanders          = Enemies([])
+        self._superCommanders     = Enemies([])
+        self._klingonCount        = 0
+        self._commanderCount      = 0
+        self._superCommanderCount = 0
+
+        self._hasStarBase         = False
+        self._starBase            = None
+        self._starBaseCoordinates = None
+        self._hasPlanet           = False
+        self._planet              = None
+        self._enterprise          = None
+        self._enterpriseCoordinates = None
+        self._hasSuperNova        = False
+        self._scanned             = False
+
+        for row in self._sectors:
+            for sector in row:
+                sector.type   = SectorType.EMPTY
+                sector.sprite = None
+
+    def _serializeEnemies(self, enemies: Enemies) -> List[Dict[str, Any]]:
+        """
+        Serializes an enemy list into JSON-compatible dictionaries.
+        """
+        serialized: List[Dict[str, Any]] = []
+        for enemy in enemies:
+            serialized.append({
+                'coordinates':    enemy.gameCoordinates.toJson(),
+                'power':          enemy.power,
+                'moveInterval':   enemy.moveInterval,
+                'firingInterval': enemy.firingInterval,
+            })
+        return serialized
+
+    def _reloadEnemies(self, enemyListData: List[Dict[str, Any]], sectorType: SectorType):
+        """
+        Reconstructs enemies of the specified SectorType from saved JSON data.
+        """
+        for enemyData in enemyListData:
+            coords:         Coordinates = self._coordsFromDict(enemyData['coordinates'])
+            moveInterval:   int         = int(enemyData['moveInterval'])
+            firingInterval: int         = int(enemyData['firingInterval'])
+            power:          float       = float(enemyData['power'])
+
+            enemy: Enemy
+            if sectorType == SectorType.KLINGON:
+                klingon: Klingon = Klingon(coordinates=coords, moveInterval=moveInterval)
+                enemy = cast(Enemy, klingon)
+                self._klingons.append(enemy)
+                self._klingonCount += 1
+            elif sectorType == SectorType.COMMANDER:
+                commander: Commander = Commander(coordinates=coords, moveInterval=moveInterval)
+                enemy = cast(Enemy, commander)
+                self._commanders.append(enemy)
+                self._commanderCount += 1
+            else:
+                superCommander: SuperCommander = SuperCommander(coordinates=coords, moveInterval=moveInterval)
+                enemy = cast(Enemy, superCommander)
+                self._superCommanders.append(enemy)
+                self._superCommanderCount += 1
+
+            enemy.power             = power
+            enemy.firingInterval    = firingInterval
+            enemy.lastTimeCheck     = round(self._gameEngine.gameClock)
+            enemy.timeSinceMovement = self._gameEngine.gameClock
+
+            sector: Sector = self.getSector(coords)
+            sector.type    = sectorType
+            sector.sprite  = enemy
+
+    def _coordsFromDict(self, coordDict: Dict[str, Any]) -> Coordinates:
+        return Coordinates(x=int(coordDict['x']), y=int(coordDict['y']))
 
     def __str__(self) -> str:
 

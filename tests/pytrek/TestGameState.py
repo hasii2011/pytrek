@@ -10,6 +10,7 @@ from unittest import defaultTestLoader
 from unittest import main as unitTestMain
 
 from pytrek.Constants import DEPLETED_ENEMIES_REMAINING_TIME
+from pytrek.Constants import FREEZE_FILE_SUFFIX
 from pytrek.engine.ShipCondition import ShipCondition
 from pytrek.engine.GameType import GameType
 from pytrek.engine.PlayerType import PlayerType
@@ -18,6 +19,7 @@ from pytrek.model.Coordinates import Coordinates
 
 from tests.ProjectTestBase import ProjectTestBase
 
+from pytrek.GameState import GAME_STATE_FILE_NAME
 from pytrek.GameState import GameState
 
 
@@ -183,6 +185,36 @@ class TestGameState(ProjectTestBase):
         gState.remainingKlingons = 0
         gState.recomputeRemainingGameTime()
         self.assertEqual(DEPLETED_ENEMIES_REMAINING_TIME, gState.remainingGameTime)
+
+    def testGetSaveFileNameDefaultAndNamed(self):
+
+        gState: GameState = GameState()
+
+        defaultPath: Path = gState.getSaveFileName()
+        self.assertEqual(GAME_STATE_FILE_NAME, defaultPath.name)
+
+        namedPath: Path = gState.getSaveFileName(saveName='MyCampaign')
+        self.assertEqual(f'MyCampaign{FREEZE_FILE_SUFFIX}', namedPath.name)
+
+        suffixedPath: Path = gState.getSaveFileName(saveName=f'MyCampaign{FREEZE_FILE_SUFFIX}')
+        self.assertEqual(f'MyCampaign{FREEZE_FILE_SUFFIX}', suffixedPath.name)
+
+    def testWarpFactorAndBaseAttackUnderwayRoundTrip(self):
+
+        gState: GameState = GameState()
+        gState.currentQuadrantCoordinates = Coordinates(2, 3)
+        gState.currentSectorCoordinates   = Coordinates(4, 5)
+        gState.warpFactor                 = 8
+        gState.baseAttackUnderway         = True
+
+        gStateDict: Dict[str, Any] = gState.toJson()
+
+        self.resetSingletons()
+        restoredState: GameState = GameState()
+        restoredState.fromDictionary(gStateDict=gStateDict)
+
+        self.assertEqual(8, restoredState.warpFactor)
+        self.assertTrue(restoredState.baseAttackUnderway)
 
 
 def suite() -> TestSuite:
