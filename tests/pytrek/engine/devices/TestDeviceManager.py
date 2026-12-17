@@ -3,6 +3,8 @@ from unittest import TestSuite
 
 from unittest import main as unitTestMain
 
+from pytrek.GameState import GameState
+from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.ShipCondition import ShipCondition
 
@@ -120,6 +122,42 @@ class TestDeviceManager(ProjectTestBase):
         self._deviceManager.fixDevices(opTime=opTime, starDate=starDate, shipCondition=ShipCondition.Docked)
 
         self.assertEqual(BASIC_DAMAGE - opTime, self._deviceManager.getDevice(DeviceType.DeathRay).damage, 'Should be fixable')
+
+    def testSetDeviceDamageUpdatesStatusAndIsDamaged(self):
+
+        self._deviceManager.setDeviceDamage(deviceType=DeviceType.WarpEngines, damageValue=3.5)
+        self.assertEqual(3.5, self._deviceManager.getDeviceDamage(DeviceType.WarpEngines))
+        self.assertEqual(DeviceStatus.Damaged, self._deviceManager.getDeviceStatus(DeviceType.WarpEngines))
+        self.assertTrue(self._deviceManager.isDamaged(DeviceType.WarpEngines))
+
+        self._deviceManager.setDeviceDamage(deviceType=DeviceType.WarpEngines, damageValue=-1.0)
+        self.assertEqual(0.0, self._deviceManager.getDeviceDamage(DeviceType.WarpEngines))
+        self.assertEqual(DeviceStatus.Up, self._deviceManager.getDeviceStatus(DeviceType.WarpEngines))
+        self.assertFalse(self._deviceManager.isDamaged(DeviceType.WarpEngines))
+
+    def testIncrementDeviceDamageIsAdditive(self):
+
+        self._deviceManager.setDeviceDamage(deviceType=DeviceType.Phasers, damageValue=0.0)
+        self._deviceManager.incrementDeviceDamage(deviceType=DeviceType.Phasers, extraDamage=2.5)
+        self._deviceManager.incrementDeviceDamage(deviceType=DeviceType.Phasers, extraDamage=1.5)
+        self._deviceManager.incrementDeviceDamage(deviceType=DeviceType.Phasers, extraDamage=-5.0)
+
+        self.assertAlmostEqual(4.0, self._deviceManager.getDeviceDamage(DeviceType.Phasers))
+        self.assertEqual(DeviceStatus.Damaged, self._deviceManager.getDeviceStatus(DeviceType.Phasers))
+        self.assertTrue(self._deviceManager.isDamaged(DeviceType.Phasers))
+
+    def testDegradeShieldsToZeroSetsShieldsDown(self):
+
+        self.resetSingletons()
+        gameState:     GameState     = GameState()
+        gameEngine:    GameEngine    = GameEngine()
+        deviceManager: DeviceManager = DeviceManager()
+
+        gameState.shieldEnergy = 100.0
+        gameEngine.degradeShields(shieldAbsorptionValue=150.0)
+
+        self.assertEqual(0.0, gameState.shieldEnergy)
+        self.assertEqual(DeviceStatus.Down, deviceManager.getDeviceStatus(DeviceType.Shields))
 
 
 def suite() -> TestSuite:

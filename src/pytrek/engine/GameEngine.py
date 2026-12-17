@@ -472,9 +472,9 @@ class GameEngine(metaclass=SingletonV3):
         if shieldAbsorptionValue > self._gameState.shieldEnergy:
             shieldAbsorptionValue = self._gameState.shieldEnergy
         self._gameState.shieldEnergy -= shieldAbsorptionValue
-        if self._gameState.shieldEnergy < 0:
+        if self._gameState.shieldEnergy <= 0:
             self._gameState.shieldEnergy = 0
-            self._deviceManager.getDevice(DeviceType.Shields).setDeviceStatus(DeviceStatus.Down)
+            self._deviceManager.setDeviceStatus(deviceType=DeviceType.Shields, deviceStatus=DeviceStatus.Down)
 
     def updateRealTimeClock(self, deltaTime: float):
         """

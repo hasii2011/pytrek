@@ -97,8 +97,36 @@ class DeviceManager(metaclass=SingletonV3):
 
     def setDeviceDamage(self, deviceType: DeviceType, damageValue: float):
 
-        self.logger.debug(f"set damage deviceType: {deviceType}, damageValue: {damageValue}")
-        self.deviceMap[deviceType].damage = damageValue
+        self.logger.debug(f'set damage deviceType: {deviceType}, damageValue: {damageValue}')
+        device: Device = self.deviceMap[deviceType]
+        if damageValue <= 0.0:
+            device.damage       = 0.0
+            device.deviceStatus = DeviceStatus.Up
+        else:
+            device.damage       = damageValue
+            device.deviceStatus = DeviceStatus.Damaged
+
+    def incrementDeviceDamage(self, deviceType: DeviceType, extraDamage: float):
+        """
+        Increments the specified device's damage by extraDamage and marks it Damaged.
+
+        Args:
+            deviceType:  The ship device to damage
+            extraDamage: Positive damage amount to add
+        """
+        if extraDamage > 0.0:
+            device: Device = self.deviceMap[deviceType]
+            device.damage       += extraDamage
+            device.deviceStatus  = DeviceStatus.Damaged
+            self.logger.debug(f'incremented damage deviceType: {deviceType}, extraDamage: {extraDamage}, total: {device.damage}')
+
+    def isDamaged(self, deviceType: DeviceType) -> bool:
+        """
+        Returns True if the specified device currently has damage > 0.0.
+        """
+        if self.deviceMap[deviceType].damage > 0.0:
+            return True
+        return False
 
     def freezeState(self) -> DeviceManagerState:
         """
