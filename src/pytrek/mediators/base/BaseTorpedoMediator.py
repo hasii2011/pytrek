@@ -17,10 +17,15 @@ from pytrek.SoundMachine import SoundMachine
 from pytrek.SoundMachine import SoundType
 
 from pytrek.engine.ArcadePoint import ArcadePoint
+from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.ShieldHitData import ShieldHitData
 from pytrek.engine.ShipCondition import ShipCondition
 
 from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceStatus import DeviceStatus
+from pytrek.engine.devices.DeviceType import DeviceType
+
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 
 from pytrek.gui.gamepieces.base.BaseEnemy import BaseEnemy
 from pytrek.gui.gamepieces.base.BaseEnemy import EnemyId
@@ -342,15 +347,6 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
                 # sys.exit()
                 pass
 
-        # damagedDeviceType: DeviceType = self._intelligence.fryDevice(shieldHitData.degradedTorpedoHitValue)
-        # if damagedDeviceType is not None:
-        #     self.messageConsole.addText(f"Device: {damagedDeviceType} damaged")
-        #
-        # if damagedDeviceType == DeviceType.Shields:
-        #     self.messageConsole.addText("Shield energy transferred to Enterprise")
-        #     self.statistics.energy += self.statistics.shieldEnergy
-        #     self.statistics.shieldEnergy = 0
-
     def _computeDamage(self, quadrant: Quadrant, shooter: BaseEnemy):
 
         if self._gameState.shipCondition == ShipCondition.Docked:
@@ -374,8 +370,38 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
                 shieldMsg: str = f'Shields at {shieldPercentage} percent.  Enterprise energy degraded by: {degradedTorpedoHitValue:.2f}'
                 self._messageConsole.displayMessage(shieldMsg)
                 self._gameEngine.degradeEnergyLevel(degradedTorpedoHitValue)
+                self._applyCriticalHitDamage(hitValue=degradedTorpedoHitValue)
             else:
                 self._messageConsole.displayMessage(f'Shields absorbed attack.  Shields at {shieldPercentage} percent.')
+
+    def _applyCriticalHitDamage(self, hitValue: float):
+        """
+        Applies SST2K critical-hit device damage for enemy hits that penetrated shields,
+        announcing damaged devices and knocking down shields if Shields are damaged.
+        """
+        criticalHits: List[CriticalHitDamage] = self._intelligence.computeCriticalHitDamage(
+            hitValue=hitValue,
+            playerType=self._gameState.playerType
+        )
+        if len(criticalHits) == 0:
+            return
+
+        shieldsWereUp: bool      = self._devices.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up
+        damagedNames:  List[str] = []
+
+        for criticalHit in criticalHits:
+            self._devices.incrementDeviceDamage(deviceType=criticalHit.deviceType, extraDamage=criticalHit.extraDamage)
+            damagedNames.append(str(criticalHit.deviceType))
+
+        damagedSummary: str = ' and '.join(damagedNames)
+        self._messageConsole.displayMessage(
+            f'***CRITICAL HIT-- {damagedSummary} damaged.',
+            messageType=ConsoleMessageType.Warning
+        )
+
+        if self._devices.isDamaged(DeviceType.Shields) is True and shieldsWereUp is True:
+            self._devices.setDeviceStatus(deviceType=DeviceType.Shields, deviceStatus=DeviceStatus.Down)
+            self._messageConsole.displayMessage('***Shields knocked down.', messageType=ConsoleMessageType.Warning)
 
     def _pointAtEnterprise(self, enemy: Enemy, enterprise: Enterprise, rotationAngle: int = 125):
 

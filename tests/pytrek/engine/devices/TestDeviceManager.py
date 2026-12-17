@@ -1,10 +1,11 @@
 
 from unittest import TestSuite
-
 from unittest import main as unitTestMain
+from unittest.mock import patch
 
 from pytrek.GameState import GameState
 from pytrek.engine.GameEngine import GameEngine
+from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.ShipCondition import ShipCondition
 
@@ -12,6 +13,11 @@ from pytrek.engine.devices.Device import Device
 from pytrek.engine.devices.DeviceStatus import DeviceStatus
 from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceManager import DeviceManager
+
+from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
+from pytrek.gui.MessageConsoleSection import MessageConsoleSection
+
+from pytrek.mediators.KlingonTorpedoMediator import KlingonTorpedoMediator
 
 from tests.ProjectTestBase import ProjectTestBase
 
@@ -157,6 +163,28 @@ class TestDeviceManager(ProjectTestBase):
         gameEngine.degradeShields(shieldAbsorptionValue=150.0)
 
         self.assertEqual(0.0, gameState.shieldEnergy)
+        self.assertEqual(DeviceStatus.Down, deviceManager.getDeviceStatus(DeviceType.Shields))
+
+    def testApplyCriticalHitDamageAndShieldKnockdown(self):
+
+        self.resetSingletons()
+        GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        mediator: KlingonTorpedoMediator = KlingonTorpedoMediator()
+        fakeHits = [
+            CriticalHitDamage(deviceType=DeviceType.Phasers, extraDamage=2.5),
+            CriticalHitDamage(deviceType=DeviceType.Shields, extraDamage=3.0),
+        ]
+
+        with patch.object(Intelligence, 'computeCriticalHitDamage', return_value=fakeHits):
+            mediator._applyCriticalHitDamage(hitValue=600.0)
+
+        self.assertAlmostEqual(2.5, deviceManager.getDeviceDamage(DeviceType.Phasers))
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.Phasers))
+        self.assertAlmostEqual(3.0, deviceManager.getDeviceDamage(DeviceType.Shields))
         self.assertEqual(DeviceStatus.Down, deviceManager.getDeviceStatus(DeviceType.Shields))
 
 
