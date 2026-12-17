@@ -1,9 +1,12 @@
 
 from unittest import TestSuite
 from unittest import main as unitTestMain
+from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from pytrek.CommandHandler import CommandHandler
 from pytrek.GameState import GameState
+from pytrek.SoundMachine import SoundMachine
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.Intelligence import Intelligence
@@ -16,8 +19,14 @@ from pytrek.engine.devices.DeviceManager import DeviceManager
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 from pytrek.gui.MessageConsoleSection import MessageConsoleSection
+from pytrek.gui.gamepieces.Enterprise import Enterprise
+from pytrek.gui.gamepieces.klingon.Klingon import Klingon
 
+from pytrek.mediators.EnterpriseMediator import EnterpriseMediator
 from pytrek.mediators.KlingonTorpedoMediator import KlingonTorpedoMediator
+
+from pytrek.model.Coordinates import Coordinates
+from pytrek.model.Quadrant import Quadrant
 
 from tests.ProjectTestBase import ProjectTestBase
 
@@ -186,6 +195,67 @@ class TestDeviceManager(ProjectTestBase):
         self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.Phasers))
         self.assertAlmostEqual(3.0, deviceManager.getDeviceDamage(DeviceType.Shields))
         self.assertEqual(DeviceStatus.Down, deviceManager.getDeviceStatus(DeviceType.Shields))
+
+    def testCommandHandlerGatesDamagedDevices(self):
+
+        self.resetSingletons()
+        GameState()
+        deviceManager: DeviceManager = DeviceManager()
+        mockView:      MagicMock     = MagicMock()
+        handler:       CommandHandler = CommandHandler(view=mockView)
+
+        self.assertTrue(handler._isDeviceOperational(DeviceType.Phasers, 'Phasers are damaged.'))
+
+        deviceManager.setDeviceDamage(DeviceType.Phasers, 2.0)
+        self.assertFalse(handler._isDeviceOperational(DeviceType.Phasers, 'Phasers are damaged.'))
+        mockView.messageConsoleSection.displayMessage.assert_called_once()
+
+    def testImpulseMoveBlockedWhenImpulseEnginesDamaged(self):
+
+        self.resetSingletons()
+        GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        quadrant:   Quadrant   = Quadrant(coordinates=Coordinates(2, 2))
+        enterprise: Enterprise = Enterprise()
+        startPos:   Coordinates = Coordinates(2, 2)
+        targetPos:  Coordinates = Coordinates(3, 2)
+        quadrant.placeEnterprise(enterprise=enterprise, coordinates=startPos)
+
+        deviceManager.setDeviceDamage(DeviceType.ImpulseEngines, 3.0)
+        enterpriseMediator: EnterpriseMediator = EnterpriseMediator()
+        with patch.object(SoundMachine, 'playSound'):
+            enterpriseMediator.doImpulseMove(quadrant=quadrant, enterpriseCoordinates=startPos, targetCoordinates=targetPos)
+
+        self.assertEqual(startPos, quadrant.enterpriseCoordinates, 'Enterprise must not move when impulse engines are damaged')
+
+    def testDamagedShieldsDoNotAbsorbEnemyAttack(self):
+
+        self.resetSingletons()
+        gameState:     GameState           = GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        quadrant:   Quadrant   = Quadrant(coordinates=Coordinates(3, 3))
+        enterprise: Enterprise = Enterprise()
+        quadrant.placeEnterprise(enterprise=enterprise, coordinates=Coordinates(2, 2))
+        klingon: Klingon = quadrant.addKlingon()
+
+        gameState.shieldEnergy = 2000.0
+        beforeEnergy: float    = gameState.energy
+        deviceManager.setDeviceDamage(DeviceType.Shields, 4.0)
+
+        mediator: KlingonTorpedoMediator = KlingonTorpedoMediator()
+        with patch.object(SoundMachine, 'playSound'):
+            with patch.object(GameEngine, 'computeEnemyAttackHit', return_value=200.0):
+                with patch.object(Intelligence, 'computeCriticalHitDamage', return_value=[]):
+                    mediator._computeDamage(quadrant=quadrant, shooter=klingon)
+
+        self.assertAlmostEqual(2000.0, gameState.shieldEnergy, msg='Damaged shields should not absorb hit')
+        self.assertAlmostEqual(beforeEnergy - 200.0, gameState.energy, msg='Full hit should bypass damaged shields')
 
 
 def suite() -> TestSuite:

@@ -356,7 +356,17 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
                                                                      targetPosition=quadrant.enterpriseCoordinates)
 
             self._baseTorpedoMediatorLogger.info(f'Original Hit Value: {hitValue:.4f} {shooter=}')
-            shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(torpedoHit=hitValue, currentShieldPower=self._gameState.shieldEnergy)
+            effectiveShieldPower: float = self._gameState.shieldEnergy
+            if (
+                self._devices.isDamaged(DeviceType.Shields) is True
+                or self._devices.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Down
+            ):
+                effectiveShieldPower = 0.0
+
+            shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(
+                torpedoHit=hitValue,
+                currentShieldPower=effectiveShieldPower
+            )
 
             self._baseTorpedoMediatorLogger.info(f'{shieldHitData=}')
             shieldAbsorptionValue:   float = shieldHitData.shieldAbsorptionValue

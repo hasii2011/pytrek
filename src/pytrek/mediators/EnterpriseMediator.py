@@ -28,6 +28,10 @@ from pytrek.commandparser.InvalidCommandValueException import InvalidCommandValu
 from pytrek.engine.ArcadePoint import ArcadePoint
 from pytrek.engine.DirectionData import DirectionData
 from pytrek.engine.ShipCondition import ShipCondition
+from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceType import DeviceType
+
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 
 from pytrek.gui.UITypes import WarpTravelCallbackV2
 
@@ -84,9 +88,10 @@ class EnterpriseMediator(MissesMediator):
         self._impulseCompleteCallback: Optional[ImpulseCompleteCallback] = None
         self._warpEffectSection:       WarpEffectSection                 = cast(WarpEffectSection,    None)   # noqa
 
-        self.logger:                  Logger       = getLogger(__name__)
-        self._soundMachine:           SoundMachine = SoundMachine()
-        self._warpSpeed:              float        = 0.0
+        self.logger:                  Logger        = getLogger(__name__)
+        self._soundMachine:           SoundMachine  = SoundMachine()
+        self._deviceManager:          DeviceManager = DeviceManager()
+        self._warpSpeed:              float         = 0.0
 
         self._destinationQuadrantsCoordinates: Coordinates  = cast(Coordinates, None)   # noqa
         self._destinationSectorCoordinates:    Coordinates  = cast(Coordinates, None)   # noqa
@@ -182,6 +187,11 @@ class EnterpriseMediator(MissesMediator):
             enterpriseCoordinates:  Then enterprise sector coordinates
             targetCoordinates:      Where the player indicated we were moving
         """
+        if self._deviceManager.isDamaged(DeviceType.ImpulseEngines) is True:
+            self._messageConsole.displayMessage('Impulse engines are damaged.', messageType=ConsoleMessageType.Warning)
+            self._soundMachine.playSound(SoundType.UnableToComply)
+            return
+
         self._prepareInQuadrantMove(quadrant=quadrant, enterpriseCoordinates=enterpriseCoordinates, targetCoordinates=targetCoordinates)
         self._gameEngine.impulse(newCoordinates=targetCoordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
         self._finishInQuadrantMove(quadrant=quadrant)

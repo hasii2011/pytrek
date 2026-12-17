@@ -39,6 +39,7 @@ from pytrek.model.FrozenStates import FreezeFileState
 from pytrek.model.Galaxy import Galaxy
 from pytrek.model.Quadrant import Quadrant
 
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 from pytrek.gui.HelpView import HelpView
 
 from pytrek.GameState import GameState
@@ -78,21 +79,25 @@ class CommandHandler:
             #     case CommandType.Rest:
             #         parsedCommand = self._parseRestCommand(parsedCommand=parsedCommand)
             case CommandType.Photons:
-                self._quadrantMediator.fireEnterpriseTorpedoes(quadrant)
-                self._gameEngine.resetOperationTime()
+                if self._isDeviceOperational(DeviceType.PhotonTubes, 'Photon tubes are damaged.'):
+                    self._quadrantMediator.fireEnterpriseTorpedoes(quadrant)
+                    self._gameEngine.resetOperationTime()
             case CommandType.Phasers:
-                self._quadrantMediator.firePhasers(quadrant)
-                self._gameEngine.resetOperationTime()
+                if self._isDeviceOperational(DeviceType.Phasers, 'Phasers are damaged.'):
+                    self._quadrantMediator.firePhasers(quadrant)
+                    self._gameEngine.resetOperationTime()
             case CommandType.Warp:
                 self._setWarpFactor(parsedCommand=parsedCommand)
             case CommandType.Move:
                 self._doMove(quadrant, parsedCommand)
             case CommandType.Chart:
-                self._view.galaxySection.enabled = True
-                self._gameEngine.resetOperationTime()
+                if self._isDeviceOperational(DeviceType.SubspaceRadio, 'Subspace Radio is damaged; star chart unavailable.'):
+                    self._view.galaxySection.enabled = True
+                    self._gameEngine.resetOperationTime()
             case CommandType.LongRangeScan:
-                self._view.longRangeSensorScanSection.enabled = True
-                self._gameEngine.resetOperationTime()
+                if self._isDeviceOperational(DeviceType.LongRangeSensors, 'Long-Range Sensors are damaged.'):
+                    self._view.longRangeSensorScanSection.enabled = True
+                    self._gameEngine.resetOperationTime()
             case CommandType.Damages:
                 self._view.deviceStatusSection.enabled = True
             case CommandType.Help:
@@ -111,6 +116,15 @@ class CommandHandler:
             case _:
                 self.logger.error(f'Invalid command: {commandStr}')
                 raise InvalidCommandException(message=f'Invalid command: {commandStr}')
+
+    def _isDeviceOperational(self, deviceType: DeviceType, errorMessage: str) -> bool:
+        """
+        Returns True if deviceType is undamaged; otherwise displays errorMessage and returns False.
+        """
+        if self._deviceManager.isDamaged(deviceType=deviceType) is True:
+            self._view.messageConsoleSection.displayMessage(errorMessage, messageType=ConsoleMessageType.Warning)
+            return False
+        return True
 
     def _setWarpFactor(self, parsedCommand: ParsedCommand):
 
