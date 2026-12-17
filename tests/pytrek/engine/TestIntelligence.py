@@ -20,9 +20,13 @@ from pytrek.Constants import MIN_QUADRANT_Y_COORDINATE
 from pytrek.GameState import GameState
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.GameType import GameType
+from pytrek.engine.Intelligence import CriticalHitDamage
+from pytrek.engine.Intelligence import DEVICE_DAMAGE_WEIGHTS
+from pytrek.engine.Intelligence import DEVICE_DAMAGE_WEIGHT_TOTAL
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.Intelligence import TractorBeamComputation
 from pytrek.engine.PlayerType import PlayerType
+from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.gui.gamepieces.PlanetType import PlanetType
 
 from pytrek.model.Coordinates import Coordinates
@@ -748,6 +752,38 @@ class TestIntelligence(ProjectTestBase):
             self.smarty.canKlingonMoveInQuadrant(playerType=PlayerType.Emeritus, commanderPresent=True),
             'Klingon should move on Emeritus with a Commander'
         )
+
+    def testDeviceDamageWeightsSumToTotal(self):
+
+        weightTotal: int = 0
+        for _, weight in DEVICE_DAMAGE_WEIGHTS:
+            weightTotal += weight
+        self.assertEqual(DEVICE_DAMAGE_WEIGHT_TOTAL, weightTotal, 'SST2K device weight table must sum to 1000')
+
+    def testSelectRandomDeviceToDamageReturnsValidDeviceType(self):
+
+        validTypes: List[DeviceType] = []
+        for deviceType, _ in DEVICE_DAMAGE_WEIGHTS:
+            validTypes.append(deviceType)
+
+        for _ in range(200):
+            chosen: DeviceType = self.smarty.selectRandomDeviceToDamage()
+            self.assertIn(chosen, validTypes)
+
+    def testComputeCriticalHitDamageBelowThresholdReturnsEmpty(self):
+
+        self.assertEqual([], self.smarty.computeCriticalHitDamage(hitValue=0.0, playerType=PlayerType.Emeritus))
+        self.assertEqual([], self.smarty.computeCriticalHitDamage(hitValue=-50.0, playerType=PlayerType.Emeritus))
+        self.assertEqual([], self.smarty.computeCriticalHitDamage(hitValue=10.0, playerType=PlayerType.Emeritus))
+
+    def testComputeCriticalHitDamageHighHitDamagesDevices(self):
+
+        # For Good (skill=3), max threshold is (275 - 75) * 1.5 = 300; hitValue=1200 always triggers >= 2 devices
+        hits: List[CriticalHitDamage] = self.smarty.computeCriticalHitDamage(hitValue=1200.0, playerType=PlayerType.Good)
+        self.assertGreaterEqual(len(hits), 2, 'Large hit should damage multiple devices')
+        for entry in hits:
+            self.assertIsInstance(entry.deviceType, DeviceType)
+            self.assertGreater(entry.extraDamage, 0.0)
 
     def _runKlingonCountTest(self, gameType: GameType, playerType: PlayerType) -> float:
 

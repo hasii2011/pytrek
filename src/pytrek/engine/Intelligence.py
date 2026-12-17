@@ -1,11 +1,13 @@
 
 from typing import List
+from typing import Tuple
 
 from logging import DEBUG
 from logging import Logger
 from logging import getLogger
 
 from collections import namedtuple
+from dataclasses import dataclass
 
 from random import randint
 from random import random
@@ -53,6 +55,54 @@ KLINGON_BASE_OFFSET:     float = 0.15
 # Inverts the 1..5 PlayerType skill scale (Novice=1 ... Emeritus=5) into a
 # 5..1 enemy firing interval multiplier (Emeritus=x1 fastest, Novice=x5 slowest).
 SKILL_SCALE_INVERSION_BASE: int = PlayerType.Emeritus.value + 1
+
+# SST2K 1000-point weighted device table for critical-hit selection (randdevice).
+type DeviceDamageWeight  = Tuple[DeviceType, int]
+type DeviceDamageWeights = List[DeviceDamageWeight]
+
+DEVICE_DAMAGE_WEIGHT_TOTAL: int = 1000
+DEVICE_DAMAGE_WEIGHTS: DeviceDamageWeights = [
+    (DeviceType.ShortRangeSensors, 105),
+    (DeviceType.LongRangeSensors,  105),
+    (DeviceType.Phasers,           120),
+    (DeviceType.PhotonTubes,       120),
+    (DeviceType.LifeSupport,        25),
+    (DeviceType.WarpEngines,        65),
+    (DeviceType.ImpulseEngines,     70),
+    (DeviceType.Shields,           145),
+    (DeviceType.SubspaceRadio,      30),
+    (DeviceType.ShuttleCraft,       45),
+    (DeviceType.Computer,           15),
+    (DeviceType.NavigationSystem,   20),
+    (DeviceType.Transporter,        75),
+    (DeviceType.ShieldControl,      20),
+    (DeviceType.DeathRay,           10),
+    (DeviceType.SpaceProbe,         30),
+]
+"""
+Maps each DeviceType to its out-of-1000 critical-hit weight from SST2K's
+randdevice() table so exposed systems (Shields, Phasers, Photon Tubes, Sensors)
+are damaged more often than protected ones (Computer, Death Ray).
+"""
+
+# SST2K critical-hit (fry) formula constants.
+CRITICAL_HIT_THRESHOLD_BASE:       float = 275.0
+CRITICAL_HIT_SKILL_STEP:           float = 25.0
+CRITICAL_HIT_THRESHOLD_MIN_SCALE:  float = 1.0
+CRITICAL_HIT_THRESHOLD_MAX_SCALE:  float = 1.5
+CRITICAL_HIT_COUNT_DIVISOR_BASE:   float = 500.0
+CRITICAL_HIT_COUNT_DIVISOR_JITTER: float = 100.0
+CRITICAL_HIT_DAMAGE_MIN_DIVISOR:   float = 75.0
+CRITICAL_HIT_DAMAGE_MAX_DIVISOR:   float = 100.0
+
+
+@dataclass
+class CriticalHitDamage:
+    """
+    Represents a single device hit produced by SST2K critical-hit resolution.
+    """
+    deviceType:  DeviceType
+    extraDamage: float
 
 
 class Intelligence(metaclass=SingletonV3):
@@ -501,6 +551,57 @@ class Intelligence(metaclass=SingletonV3):
         Returns:
         """
         return -average * log(1e-7 + self.rand())
+
+    def selectRandomDeviceToDamage(self) -> DeviceType:
+        """
+        Selects a ship device using SST2K's 1000-point weighted probability table.
+
+        Returns:
+            Weighted random DeviceType
+        """
+        roll:      int = randint(0, DEVICE_DAMAGE_WEIGHT_TOTAL - 1)
+        weightSum: int = 0
+        for deviceType, weight in DEVICE_DAMAGE_WEIGHTS:
+            weightSum += weight
+            if roll < weightSum:
+                return deviceType
+
+        return DEVICE_DAMAGE_WEIGHTS[-1][0]
+
+    def computeCriticalHitDamage(self, hitValue: float, playerType: PlayerType) -> List[CriticalHitDamage]:
+        """
+        Resolves SST2K critical-hit device damage (fry) for a hit that penetrated shields.
+
+        Args:
+            hitValue:   Degraded enemy hit strength that got past shields
+            playerType: Current player skill level (Novice=1 ... Emeritus=5)
+
+        Returns:
+            List of CriticalHitDamage entries (empty if hitValue did not trigger a critical hit)
+        """
+        damagedDevices: List[CriticalHitDamage] = []
+        if hitValue <= 0.0:
+            return damagedDevices
+
+        scaleRange:     float = CRITICAL_HIT_THRESHOLD_MAX_SCALE - CRITICAL_HIT_THRESHOLD_MIN_SCALE
+        thresholdScale: float = CRITICAL_HIT_THRESHOLD_MIN_SCALE + (self.rand() * scaleRange)
+        threshold:      float = (CRITICAL_HIT_THRESHOLD_BASE - (CRITICAL_HIT_SKILL_STEP * playerType.value)) * thresholdScale
+        if hitValue < threshold:
+            return damagedDevices
+
+        countDivisor:  float = CRITICAL_HIT_COUNT_DIVISOR_BASE + (self.rand() * CRITICAL_HIT_COUNT_DIVISOR_JITTER)
+        remainingCrit: int   = int(1.0 + (hitValue / countDivisor))
+        damageFactor:  float = self._gameSettings.damageAdjuster * playerType.value
+        divisorRange:  float = CRITICAL_HIT_DAMAGE_MAX_DIVISOR - CRITICAL_HIT_DAMAGE_MIN_DIVISOR
+
+        while remainingCrit > 0:
+            deviceType:  DeviceType = self.selectRandomDeviceToDamage()
+            divisor:     float      = CRITICAL_HIT_DAMAGE_MIN_DIVISOR + (self.rand() * divisorRange)
+            extraDamage: float      = (hitValue * damageFactor) / (remainingCrit * divisor)
+            damagedDevices.append(CriticalHitDamage(deviceType=deviceType, extraDamage=extraDamage))
+            remainingCrit -= 1
+
+        return damagedDevices
 
     def _computeEnemyFiringSkillScale(self) -> int:
         """
