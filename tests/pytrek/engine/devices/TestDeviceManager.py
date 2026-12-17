@@ -1,4 +1,6 @@
 
+from typing import List
+
 from unittest import TestSuite
 from unittest import main as unitTestMain
 from unittest.mock import MagicMock
@@ -10,6 +12,7 @@ from pytrek.SoundMachine import SoundMachine
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.Intelligence import Intelligence
+from pytrek.engine.PlayerType import PlayerType
 from pytrek.engine.ShipCondition import ShipCondition
 
 from pytrek.engine.devices.Device import Device
@@ -23,6 +26,9 @@ from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.gui.gamepieces.klingon.Klingon import Klingon
 
 from pytrek.mediators.EnterpriseMediator import EnterpriseMediator
+from pytrek.mediators.EnterprisePhaserMediator import EnterprisePhaserMediator
+from pytrek.mediators.EnterpriseTorpedoMediator import EnterpriseTorpedoMediator
+from pytrek.mediators.GalaxyMediator import GalaxyMediator
 from pytrek.mediators.KlingonTorpedoMediator import KlingonTorpedoMediator
 
 from pytrek.model.Coordinates import Coordinates
@@ -255,7 +261,104 @@ class TestDeviceManager(ProjectTestBase):
                     mediator._computeDamage(quadrant=quadrant, shooter=klingon)
 
         self.assertAlmostEqual(2000.0, gameState.shieldEnergy, msg='Damaged shields should not absorb hit')
-        self.assertAlmostEqual(beforeEnergy - 200.0, gameState.energy, msg='Full hit should bypass damaged shields')
+        self.assertAlmostEqual(float(beforeEnergy) - 200.0, float(gameState.energy), msg='Full hit should bypass damaged shields')
+
+    def testWarpOverspeedSetsWarpEnginesDamaged(self):
+
+        self.resetSingletons()
+        GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        galaxyMediator: GalaxyMediator = GalaxyMediator()
+        galaxyMediator._damageTheEngines()
+
+        self.assertGreater(deviceManager.getDeviceDamage(DeviceType.WarpEngines), 0.0)
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.WarpEngines))
+        self.assertTrue(deviceManager.isDamaged(DeviceType.WarpEngines))
+
+    def testPhaserOverheatDamagesPhasersAndInvokesCallback(self):
+
+        self.resetSingletons()
+        GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        intelligence:  Intelligence        = Intelligence()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        self.assertEqual(0.0, intelligence.computePhaserOverheatDamage(phaserPower=1500.0, playerType=PlayerType.Good))
+        with patch.object(Intelligence, 'rand', side_effect=[0.01, 0.5]):
+            overheatDamage: float = intelligence.computePhaserOverheatDamage(phaserPower=2000.0, playerType=PlayerType.Good)
+        self.assertGreater(overheatDamage, 0.0)
+
+        callbackMock: MagicMock                = MagicMock()
+        quadrant:     Quadrant                 = Quadrant(coordinates=Coordinates(3, 3))
+        mediator:     EnterprisePhaserMediator = EnterprisePhaserMediator(volleyCompleteCallback=callbackMock)
+
+        with patch.object(SoundMachine, 'playSound'):
+            with patch.object(Intelligence, 'computePhaserOverheatDamage', return_value=2.5):
+                overheated: bool = mediator._didPhasersOverheat(quadrant=quadrant, phaserPower=2000.0)
+
+        self.assertTrue(overheated)
+        self.assertAlmostEqual(2.5, deviceManager.getDeviceDamage(DeviceType.Phasers))
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.Phasers))
+        callbackMock.assert_called_once_with(quadrant)
+
+    def testTorpedoMisfireDamagesPhotonTubes(self):
+
+        self.resetSingletons()
+        GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        intelligence:  Intelligence        = Intelligence()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        with patch.object(Intelligence, 'rand', return_value=0.50):
+            self.assertEqual(0.0, intelligence.computeTorpedoMisfireDamage(playerType=PlayerType.Good))
+
+        with patch.object(Intelligence, 'rand', side_effect=[0.10, 0.50]):
+            misfireDamage: float = intelligence.computeTorpedoMisfireDamage(playerType=PlayerType.Good)
+        self.assertGreater(misfireDamage, 0.0)
+
+        mediator: EnterpriseTorpedoMediator = EnterpriseTorpedoMediator()
+        with patch.object(Intelligence, 'computeTorpedoMisfireDamage', return_value=3.0):
+            tubesDamaged: bool = mediator._didMisfireDamagePhotonTubes()
+
+        self.assertTrue(tubesDamaged)
+        self.assertAlmostEqual(3.0, deviceManager.getDeviceDamage(DeviceType.PhotonTubes))
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.PhotonTubes))
+
+    def testCollisionDamageDamagesDevicesAndKnocksShieldsDown(self):
+
+        self.resetSingletons()
+        gameState:     GameState           = GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        intelligence:  Intelligence        = Intelligence()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        computedHits: List[CriticalHitDamage] = intelligence.computeCollisionDamage(opTime=0.5, playerType=PlayerType.Good)
+        self.assertGreaterEqual(len(computedHits), 1)
+        self.assertLessEqual(len(computedHits), 3)
+        for hit in computedHits:
+            self.assertGreater(hit.extraDamage, 0.5)
+
+        gameState.opTime = 0.25
+        deviceManager.setDeviceStatus(deviceType=DeviceType.Shields, deviceStatus=DeviceStatus.Up)
+        fakeHits: List[CriticalHitDamage] = [
+            CriticalHitDamage(deviceType=DeviceType.ShortRangeSensors, extraDamage=2.0),
+            CriticalHitDamage(deviceType=DeviceType.Shields, extraDamage=1.5),
+        ]
+
+        mediator: EnterpriseMediator = EnterpriseMediator()
+        with patch.object(Intelligence, 'computeCollisionDamage', return_value=fakeHits):
+            mediator._applyCollisionDamage()
+
+        self.assertAlmostEqual(2.0, deviceManager.getDeviceDamage(DeviceType.ShortRangeSensors))
+        self.assertEqual(DeviceStatus.Damaged, deviceManager.getDeviceStatus(DeviceType.ShortRangeSensors))
+        self.assertAlmostEqual(1.5, deviceManager.getDeviceDamage(DeviceType.Shields))
+        self.assertEqual(DeviceStatus.Down, deviceManager.getDeviceStatus(DeviceType.Shields))
 
 
 def suite() -> TestSuite:

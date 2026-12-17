@@ -18,8 +18,11 @@ from pytrek.SoundMachine import SoundMachine
 from pytrek.SoundMachine import SoundType
 from pytrek.engine.ArcadePoint import ArcadePoint
 from pytrek.engine.GameEngine import GameEngine
+from pytrek.engine.Intelligence import Intelligence
+from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceType import DeviceType
 
-
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.gui.gamepieces.GamePieceTypes import Enemies
 from pytrek.gui.gamepieces.GamePieceTypes import Enemy
@@ -64,6 +67,8 @@ class EnterprisePhaserMediator(BaseMediator):
         self._gameSettings:   GameSettings   = GameSettings()
         self._gameEngine:     GameEngine     = GameEngine()
         self._gameState:      GameState      = GameState()
+        self._intelligence:   Intelligence   = Intelligence()
+        self._devices:        DeviceManager  = DeviceManager()
         # self._messageConsole: MessageConsole = MessageConsole()
         self._soundMachine:   SoundMachine   = SoundMachine()
 
@@ -127,16 +132,40 @@ class EnterprisePhaserMediator(BaseMediator):
             enterpriseCoordinates: Coordinates = quadrant.enterpriseCoordinates
 
             self._gameState.energy -= phaserPower
-            for enemy in enemies:
-                if enemy.power > 0.0:
-                    self._damageEnemy(enemy, enterpriseCoordinates, phaserPower)
+            if self._didPhasersOverheat(quadrant=quadrant, phaserPower=phaserPower) is False:
+                for enemy in enemies:
+                    if enemy.power > 0.0:
+                        self._damageEnemy(enemy, enterpriseCoordinates, phaserPower)
 
-                    self._placePhaserBolt(enterprise=quadrant.enterprise, enemy=enemy)
-                    self._soundMachine.playSound(soundType=SoundType.PhaserFired)
-                    if enemy.power <= 0.0:
-                        enemy.power = 0.0
-                        self._pendingKills.append(enemy)
-                        self._pendingQuadrant = quadrant
+                        self._placePhaserBolt(enterprise=quadrant.enterprise, enemy=enemy)
+                        self._soundMachine.playSound(soundType=SoundType.PhaserFired)
+                        if enemy.power <= 0.0:
+                            enemy.power = 0.0
+                            self._pendingKills.append(enemy)
+                            self._pendingQuadrant = quadrant
+
+    def _didPhasersOverheat(self, quadrant: Quadrant, phaserPower: float) -> bool:
+        """
+        Checks for SST2K Phaser overheat when firing high power, damaging Phasers
+        and aborting the volley if overheat occurs.
+        """
+        overheated:     bool  = False
+        overheatDamage: float = self._intelligence.computePhaserOverheatDamage(
+            phaserPower=phaserPower,
+            playerType=self._gameState.playerType
+        )
+        if overheatDamage > 0.0:
+            overheated = True
+            self._devices.incrementDeviceDamage(deviceType=DeviceType.Phasers, extraDamage=overheatDamage)
+            self._messageConsole.displayMessage(
+                'Weapons officer Sulu- Phasers overheated, sir.',
+                messageType=ConsoleMessageType.Warning
+            )
+            self._soundMachine.playSound(soundType=SoundType.UnableToComply)
+            if self._volleyCompleteCallback is not None:
+                self._volleyCompleteCallback(quadrant)
+
+        return overheated
 
     def _placePhaserBolt(self, enterprise: Enterprise, enemy: Enemy):
 

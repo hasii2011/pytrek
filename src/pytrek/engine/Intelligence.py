@@ -95,6 +95,24 @@ CRITICAL_HIT_COUNT_DIVISOR_JITTER: float = 100.0
 CRITICAL_HIT_DAMAGE_MIN_DIVISOR:   float = 75.0
 CRITICAL_HIT_DAMAGE_MAX_DIVISOR:   float = 100.0
 
+# SST2K phaser overheat formula constants.
+PHASER_OVERHEAT_POWER_THRESHOLD:  float = 1500.0
+PHASER_OVERHEAT_PROBABILITY_RATE: float = 0.00038
+PHASER_OVERHEAT_DAMAGE_MIN:       float = 1.0
+PHASER_OVERHEAT_DAMAGE_MAX:       float = 2.0
+
+# SST2K torpedo misfire tube-damage formula constants.
+TORPEDO_MISFIRE_DAMAGE_PROBABILITY: float = 0.20
+TORPEDO_MISFIRE_DAMAGE_MIN:         float = 1.0
+TORPEDO_MISFIRE_DAMAGE_MAX:         float = 3.0
+
+# SST2K collision / ramming damage formula constants.
+COLLISION_DAMAGE_HARDNESS_SCALE: float = 10.0
+COLLISION_DAMAGE_BASE_OFFSET:    float = 1.0
+COLLISION_MIN_DEVICES_DAMAGED:   int   = 1
+COLLISION_MAX_DEVICES_DAMAGED:   int   = 3
+COLLISION_DEFAULT_HARDNESS:      float = 1.0
+
 
 @dataclass
 class CriticalHitDamage:
@@ -600,6 +618,78 @@ class Intelligence(metaclass=SingletonV3):
             extraDamage: float      = (hitValue * damageFactor) / (remainingCrit * divisor)
             damagedDevices.append(CriticalHitDamage(deviceType=deviceType, extraDamage=extraDamage))
             remainingCrit -= 1
+
+        return damagedDevices
+
+    def computePhaserOverheatDamage(self, phaserPower: float, playerType: PlayerType) -> float:
+        """
+        Computes SST2K Phaser overheat damage when firing above PHASER_OVERHEAT_POWER_THRESHOLD.
+
+        Args:
+            phaserPower: Energy expended on the Phaser volley
+            playerType:  Current player skill level (Novice=1 ... Emeritus=5)
+
+        Returns:
+            Extra damage to add to Phasers (0.0 if phasers did not overheat)
+        """
+        if phaserPower <= PHASER_OVERHEAT_POWER_THRESHOLD:
+            return 0.0
+
+        overheatProbability: float = (phaserPower - PHASER_OVERHEAT_POWER_THRESHOLD) * PHASER_OVERHEAT_PROBABILITY_RATE
+        if self.rand() >= overheatProbability:
+            return 0.0
+
+        damageFactor: float = self._gameSettings.damageAdjuster * playerType.value
+        damageRange:  float = PHASER_OVERHEAT_DAMAGE_MAX - PHASER_OVERHEAT_DAMAGE_MIN
+        damageScale:  float = PHASER_OVERHEAT_DAMAGE_MIN + (self.rand() * damageRange)
+        extraDamage:  float = damageFactor * damageScale * (1.0 + overheatProbability)
+
+        return extraDamage
+
+    def computeTorpedoMisfireDamage(self, playerType: PlayerType) -> float:
+        """
+        Computes SST2K photon-tube damage on a torpedo misfire (20% chance).
+
+        Args:
+            playerType: Current player skill level (Novice=1 ... Emeritus=5)
+
+        Returns:
+            Extra damage to add to PhotonTubes (0.0 if tubes were not damaged)
+        """
+        if self.rand() >= TORPEDO_MISFIRE_DAMAGE_PROBABILITY:
+            return 0.0
+
+        damageFactor: float = self._gameSettings.damageAdjuster * playerType.value
+        damageRange:  float = TORPEDO_MISFIRE_DAMAGE_MAX - TORPEDO_MISFIRE_DAMAGE_MIN
+        extraDamage:  float = damageFactor * (TORPEDO_MISFIRE_DAMAGE_MIN + (self.rand() * damageRange))
+
+        return extraDamage
+
+    def computeCollisionDamage(
+        self,
+        opTime:     float,
+        playerType: PlayerType,
+        hardness:   float = COLLISION_DEFAULT_HARDNESS
+    ) -> List[CriticalHitDamage]:
+        """
+        Computes SST2K collision / ramming device damage for 1 to 3 randomly selected devices.
+
+        Args:
+            opTime:     Elapsed operation time for the move
+            playerType: Current player skill level (Novice=1 ... Emeritus=5)
+            hardness:   Obstacle hardness factor
+
+        Returns:
+            List of CriticalHitDamage entries to apply to ship devices
+        """
+        damagedDevices: List[CriticalHitDamage] = []
+        damageCount:    int   = randint(COLLISION_MIN_DEVICES_DAMAGED, COLLISION_MAX_DEVICES_DAMAGED)
+        damageFactor:   float = self._gameSettings.damageAdjuster * playerType.value
+
+        for _ in range(damageCount):
+            deviceType:  DeviceType = self.selectRandomDeviceToDamage()
+            extraDamage: float      = opTime + ((COLLISION_DAMAGE_HARDNESS_SCALE * hardness * self.rand()) + COLLISION_DAMAGE_BASE_OFFSET) * damageFactor
+            damagedDevices.append(CriticalHitDamage(deviceType=deviceType, extraDamage=extraDamage))
 
         return damagedDevices
 

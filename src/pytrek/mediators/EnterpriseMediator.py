@@ -1,4 +1,5 @@
 
+from typing import List
 from typing import cast
 from typing import Callable
 from typing import Optional
@@ -27,8 +28,10 @@ from pytrek.commandparser.InvalidCommandValueException import InvalidCommandValu
 
 from pytrek.engine.ArcadePoint import ArcadePoint
 from pytrek.engine.DirectionData import DirectionData
+from pytrek.engine.Intelligence import CriticalHitDamage
 from pytrek.engine.ShipCondition import ShipCondition
 from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceStatus import DeviceStatus
 from pytrek.engine.devices.DeviceType import DeviceType
 
 from pytrek.gui.ConsoleMessageType import ConsoleMessageType
@@ -292,7 +295,37 @@ class EnterpriseMediator(MissesMediator):
         quadrant.enterprise.inMotion   = True
 
         self._gameEngine.impulse(newCoordinates=directionData.coordinates, quadrant=quadrant, enterprise=quadrant.enterprise)
+        self._applyCollisionDamage()
         self._soundMachine.playSound(SoundType.EnterpriseBlocked)
+
+    def _applyCollisionDamage(self):
+        """
+        Applies SST2K collision / ramming damage to random ship devices and
+        knocks shields down if they were up.
+        """
+        shieldsWereUp: bool                    = self._deviceManager.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up
+        collisionHits: List[CriticalHitDamage] = self._intelligence.computeCollisionDamage(
+            opTime=self._gameState.opTime,
+            playerType=self._gameState.playerType
+        )
+        damagedNames: List[str] = []
+        for collisionHit in collisionHits:
+            self._deviceManager.incrementDeviceDamage(
+                deviceType=collisionHit.deviceType,
+                extraDamage=collisionHit.extraDamage
+            )
+            damagedNames.append(str(collisionHit.deviceType))
+
+        if len(damagedNames) > 0:
+            damagedSummary: str = ' and '.join(damagedNames)
+            self._messageConsole.displayMessage(
+                f'***COLLISION DAMAGE-- {damagedSummary} damaged.',
+                messageType=ConsoleMessageType.Warning
+            )
+
+        if shieldsWereUp is True:
+            self._deviceManager.setDeviceStatus(deviceType=DeviceType.Shields, deviceStatus=DeviceStatus.Down)
+            self._messageConsole.displayMessage('***Shields knocked down.', messageType=ConsoleMessageType.Warning)
 
     def _doWeHaveLineOfSight(self, quadrant: Quadrant, startingPoint: ArcadePoint, endPoint: ArcadePoint) -> LineOfSightResponse:
         """

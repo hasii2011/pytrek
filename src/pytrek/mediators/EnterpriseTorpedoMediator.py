@@ -15,6 +15,10 @@ from arcade import check_for_collision_with_list
 from pytrek.SoundMachine import SoundMachine
 from pytrek.SoundMachine import SoundType
 
+from pytrek.engine.devices.DeviceManager import DeviceManager
+from pytrek.engine.devices.DeviceType import DeviceType
+
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 from pytrek.gui.gamepieces.base.BaseTorpedoExplosion import TextureList
 
 from pytrek.gui.gamepieces.base.BaseEnemyTorpedo import BaseEnemyTorpedo
@@ -55,8 +59,9 @@ class EnterpriseTorpedoMediator(MissesMediator):
     """
     def __init__(self, volleyCompleteCallback: Optional[TorpedoVolleyCompleteCallback] = None):
 
-        self.logger:        Logger       = getLogger(__name__)
-        self._soundMachine: SoundMachine = SoundMachine()
+        self.logger:        Logger        = getLogger(__name__)
+        self._soundMachine: SoundMachine  = SoundMachine()
+        self._devices:      DeviceManager = DeviceManager()
         super().__init__()
 
         self._volleyCompleteCallback: Optional[TorpedoVolleyCompleteCallback] = volleyCompleteCallback
@@ -138,6 +143,8 @@ class EnterpriseTorpedoMediator(MissesMediator):
                         self._messageConsole.displayMessage(f'Torpedo pointed at {enemy} misfired')
                         self._soundMachine.playSound(SoundType.PhotonTorpedoMisfire)
                         misfiredOnLaunch = True
+                        if self._didMisfireDamagePhotonTubes() is True:
+                            break
                     else:
                         self._fireTorpedo(enterprise=enterprise, enemy=enemy)
                         self._soundMachine.playSound(SoundType.PhotonTorpedoFired)
@@ -157,6 +164,25 @@ class EnterpriseTorpedoMediator(MissesMediator):
     def _notifyVolleyComplete(self, quadrant: Quadrant):
         if self._volleyCompleteCallback is not None:
             self._volleyCompleteCallback(quadrant)
+
+    def _didMisfireDamagePhotonTubes(self) -> bool:
+        """
+        Applies SST2K 20% photon-tube damage check on torpedo misfire.
+
+        Returns:
+            True if PhotonTubes were damaged, else False
+        """
+        tubesDamaged:  bool  = False
+        misfireDamage: float = self._intelligence.computeTorpedoMisfireDamage(playerType=self._gameState.playerType)
+        if misfireDamage > 0.0:
+            tubesDamaged = True
+            self._devices.incrementDeviceDamage(deviceType=DeviceType.PhotonTubes, extraDamage=misfireDamage)
+            self._messageConsole.displayMessage(
+                '***Photon tubes damaged by torpedo misfire.',
+                messageType=ConsoleMessageType.Warning
+            )
+
+        return tubesDamaged
 
     def _handleTorpedoHits(self, quadrant: Quadrant):
 
