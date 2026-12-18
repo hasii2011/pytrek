@@ -113,6 +113,9 @@ class EnterprisePhaserMediator(BaseMediator):
 
     def firePhasers(self, quadrant: Quadrant, phaserPower: float = 300.0):
         """
+        Fires Phasers across enemies in the quadrant using phaserPower as a shared
+        energy budget (tracking remainingPower across targets to match SST2K's
+        automatic phasers rather than giving each enemy the full phaserPower).
 
         Args:
             quadrant:       The quadrant we are in
@@ -133,9 +136,11 @@ class EnterprisePhaserMediator(BaseMediator):
 
             self._gameState.energy -= phaserPower
             if self._didPhasersOverheat(quadrant=quadrant, phaserPower=phaserPower) is False:
+                remainingPower: float = phaserPower
                 for enemy in enemies:
-                    if enemy.power > 0.0:
-                        self._damageEnemy(enemy, enterpriseCoordinates, phaserPower)
+                    if enemy.power > 0.0 and remainingPower > 0.0:
+                        expendedPower: float = self._damageEnemy(enemy, enterpriseCoordinates, remainingPower)
+                        remainingPower -= expendedPower
 
                         self._placePhaserBolt(enterprise=quadrant.enterprise, enemy=enemy)
                         self._soundMachine.playSound(soundType=SoundType.PhaserFired)
@@ -202,13 +207,17 @@ class EnterprisePhaserMediator(BaseMediator):
 
         return TextureList(textureList)
 
-    def _damageEnemy(self, enemy: Enemy, enterpriseCoordinates: Coordinates, phaserPower: float):
+    def _damageEnemy(self, enemy: Enemy, enterpriseCoordinates: Coordinates, phaserPower: float) -> float:
         """
-        Appropriately apply Phaser damage to this agitator
+        Appropriately apply Phaser damage to this agitator and return the
+        Phaser power allocated to it so firePhasers() can deduct it from the
+        volley's remainingPower budget.
         Args:
             enemy:      The subversive who is trying to demolish us
             enterpriseCoordinates:  Where the patriot is in the quadrant
             phaserPower:    How much to "jack" up the insurgent
+
+        Returns:  The Phaser power expended on this enemy
         """
 
         gameEngine: GameEngine = self._gameEngine
@@ -222,6 +231,8 @@ class EnterprisePhaserMediator(BaseMediator):
         msg: str = f'Unit hit {enemyDrain:.2f} on {enemy.gameCoordinates} available: {enemy.power:.2f}'
         self._messageConsole.displayMessage(msg)
         self.logger.info(msg)
+
+        return hit
 
     def _killEnemy(self, enemy: Enemy):
         """

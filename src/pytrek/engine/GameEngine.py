@@ -583,7 +583,6 @@ class GameEngine(metaclass=SingletonV3):
         return choice(list(Direction))
 
     def doPhasers(self, distance: float, enemyPower: float, powerAmount: float):
-        # noinspection SpellCheckingInspection
         """
         This codes does a single hit at a time
 
@@ -617,12 +616,12 @@ class GameEngine(metaclass=SingletonV3):
         else:
             phaserFactor: float = self._gameSettings.phaserFactor
 
-            hit = fabs(enemyPower / phaserFactor * pow(0.90, distance))
+            hit = fabs(enemyPower / (phaserFactor * pow(0.90, distance)))
             over: float = (0.01 + 0.05 * self._intelligence.rand()) * hit
 
             temp: float = powRem
 
-            powRem = hit + over
+            powRem -= hit + over
             if powRem <= 0 and temp < hit:
                 hit = temp
 
@@ -653,7 +652,7 @@ class GameEngine(metaclass=SingletonV3):
         phaserFactor: float = self._gameSettings.phaserFactor
 
         wham:       float = hit
-        dustFactor: float = 0.8 + 0.01 * self._intelligence.rand()
+        dustFactor: float = 0.9 + 0.01 * self._intelligence.rand()
 
         damage: float = wham * pow(dustFactor, distance)
 

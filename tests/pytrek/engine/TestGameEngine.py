@@ -283,27 +283,36 @@ class TestGameEngine(ProjectTestBase):
         shooterCoordinates: Coordinates = Coordinates(0, 0)
         targetCoordinates:  Coordinates = Coordinates(9, 9)
 
-        expectedPhaserHit: float = 218.6
+        expectedPhaserHit: float = 285.88
         self._runPhaserTest(shooterCoordinates=shooterCoordinates, targetCoordinates=targetCoordinates, expectedPhaserHit=expectedPhaserHit)
 
     def testDoPhasersShortDistance(self):
         shooterCoordinates: Coordinates = Coordinates(0, 4)
         targetCoordinates:  Coordinates = Coordinates(4, 4)
 
-        expectedPhaserHit: float = 239.68
+        expectedPhaserHit: float = 260.76
         self._runPhaserTest(shooterCoordinates=shooterCoordinates, targetCoordinates=targetCoordinates, expectedPhaserHit=expectedPhaserHit)
+
+    def testDoPhasersClampsToAvailablePower(self):
+        shooterCoordinates: Coordinates = Coordinates(0, 0)
+        targetCoordinates:  Coordinates = Coordinates(9, 9)
+        distance:           float       = self._computer.computeQuadrantDistance(startSector=shooterCoordinates, endSector=targetCoordinates)
+        enemyPower:         float       = 500.0
+        powerAmount:        float       = 100.0
+
+        phaserHit: float = self._gameEngine.doPhasers(distance=distance, enemyPower=enemyPower, powerAmount=powerAmount)
+
+        self.assertAlmostEqual(powerAmount, phaserHit, delta=0.0001, msg='Phaser burst should clamp to available powerAmount')
 
     def testHitThem(self):
         shooterCoordinates: Coordinates = Coordinates(0, 0)
         targetCoordinates:  Coordinates = Coordinates(9, 9)
-        distance:           float        = self._computer.computeQuadrantDistance(startSector=shooterCoordinates, endSector=targetCoordinates)
-        enemyPower:         float        = 500.0
+        distance:           float       = self._computer.computeQuadrantDistance(startSector=shooterCoordinates, endSector=targetCoordinates)
+        enemyPower:         float       = 500.0
 
-        powerDrain: float = self._gameEngine.hitThem(distance=distance, hit=218.6, enemyPower=enemyPower)
+        powerDrain: float = self._gameEngine.hitThem(distance=distance, hit=285.88, enemyPower=enemyPower)
 
-        minPowerDrain: float = 329
-
-        self.assertTrue(powerDrain > minPowerDrain, 'Did not calculate the minimum power drain')
+        self.assertAlmostEqual(enemyPower, powerDrain, delta=0.01, msg='Full kill burst should drain full enemy power')
 
         self.logger.info(f'{powerDrain=}')
 
