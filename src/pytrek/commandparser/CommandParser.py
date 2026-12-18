@@ -130,6 +130,27 @@ class CommandParser:
 
         return parsedCommand
 
+    def _matchCommand(self, commandStr: str) -> ParsedCommand:
+        """
+        Loop through the regular expression dictionary attempting to find a match
+        Args:
+            commandStr: The full captured command text
+
+        Returns:  The parsed command with the correct command type or a pass through exception
+        """
+
+        parsedCommand: ParsedCommand = ParsedCommand(commandType=CommandType.NoCommand)
+
+        for pattern in PatternToCommandType.keys():
+            cmdPattern: CommandPattern    = pattern
+            match:      regExMatch | None = regExSearch(cmdPattern, commandStr)
+
+            if match is not None:
+                parsedCommand.commandType = PatternToCommandType[cmdPattern]
+                break
+
+        return parsedCommand
+
     def _parseMoveCommand(self, parsedCommand: ParsedCommand):
         """
         move manual <deltaX> <deltaY>
@@ -190,7 +211,7 @@ class CommandParser:
 
         Returns: The updated command
         """
-        parsedCommand.phaserAmountToFire = self._getSingleIntegerValue(self._commandStr, errorMessage='Bad phaser power value')
+        parsedCommand.phaserAmountToFire = self._getSingleIntegerValue(self._commandStr, errorMessage='Bad Phaser power value')
         return parsedCommand
 
     def _parsePhotonsCommand(self, parsedCommand: ParsedCommand) -> ParsedCommand:
@@ -223,27 +244,6 @@ class CommandParser:
 
         return parsedCommand
 
-    def _matchCommand(self, commandStr: str) -> ParsedCommand:
-        """
-        Loop through the regular expression dictionary attempting to find a match
-        Args:
-            commandStr: The full captured command text
-
-        Returns:  The parsed command with the correct command type or a pass through exception
-        """
-
-        parsedCommand: ParsedCommand = ParsedCommand(commandType=CommandType.NoCommand)
-
-        for pattern in PatternToCommandType.keys():
-            cmdPattern: CommandPattern    = pattern
-            match:      regExMatch | None = regExSearch(cmdPattern, commandStr)
-
-            if match is not None:
-                parsedCommand.commandType = PatternToCommandType[cmdPattern]
-                break
-
-        return parsedCommand
-
     def _getSingleIntegerValue(self, commandStr: str, errorMessage: str) -> int:
 
         try:
@@ -264,7 +264,7 @@ class CommandParser:
             rawCommandStr: Original command string (preserves file name casing)
             parsedCommand: ParsedCommand to populate with saveFileName
         """
-        parsedCommand.saveFileName = self.__parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: freeze [name]')
+        parsedCommand.saveFileName = self._parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: freeze [name]')
 
     def _parseFrozen(self, rawCommandStr: str, parsedCommand: ParsedCommand):
         """
@@ -274,9 +274,9 @@ class CommandParser:
             rawCommandStr: Original command string (preserves file name casing)
             parsedCommand: ParsedCommand to populate with saveFileName
         """
-        parsedCommand.saveFileName = self.__parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: frozen [name]')
+        parsedCommand.saveFileName = self._parseSaveFileName(rawCommandStr=rawCommandStr, usage='Usage: frozen [name]')
 
-    def __parseSaveFileName(self, rawCommandStr: str, usage: str) -> str:
+    def _parseSaveFileName(self, rawCommandStr: str, usage: str) -> str:
         """
         Extracts and validates an optional freeze file name from a command string.
 

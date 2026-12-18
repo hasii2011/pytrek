@@ -2,7 +2,12 @@
 from enum import Enum
 
 
-class CommandType(Enum):
+class CommandType(str, Enum):
+    """
+    TODO:
+    This should be just StrEnum.  But there is a
+    known PyCharm static-analyzer quirk with enum.StrEnum
+    """
     Abandon   = 'Abandon'
     Chart     = 'Chart'
     Capture   = 'Capture'
@@ -40,3 +45,13 @@ class CommandType(Enum):
     EmergencyExit  = 'EmergencyExit'
     Event          = 'Event'
     NoCommand      = 'NoCommand'
+
+    def __str__(self) -> str:
+        """
+        TODO:
+        Work around for the PyCharm static-analyzer
+
+        Returns:  string value
+
+        """
+        return self.value

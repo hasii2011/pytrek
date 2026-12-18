@@ -19,7 +19,12 @@ from pytrek.LocateResources import LocateResources
 from pytrek.settings.GameSettings import GameSettings
 
 
-class SoundType(Enum):
+class SoundType(str, Enum):
+    """
+    TODO:
+    This should be just StrEnum.  But there is a
+    known PyCharm static-analyzer quirk with enum.StrEnum
+    """
     UnableToComply      = 'UnableToComply.wav'
     Docked              = 'Docked.wav'
     PhaserFired         = 'PhaserFired.wav'
@@ -42,6 +47,16 @@ class SoundType(Enum):
     SuperCommanderCannotFire = 'SuperCommanderCannotFire.wav'
     Warp                  = 'Warp.wav'
     ShieldHit             = 'ShieldHit.wav'
+
+    def __str__(self) -> str:
+        """
+        TODO:
+        Work around for the PyCharm static-analyzer
+
+        Returns:  string value
+
+        """
+        return self.value
 
 
 SoundDictionary = NewType('SoundDictionary', Dict[SoundType, Sound])

@@ -4,10 +4,25 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-class ManualMoveType(Enum):
+class ManualMoveType(str, Enum):
+    """
+    TODO:
+    This should be just StrEnum.  But there is a
+    known PyCharm static-analyzer quirk with enum.StrEnum
+    """
     SectorMove   = 'SectorMove'
     QuadrantMove = 'QuadrantMove'
     NotSet       = 'NotSet'
+
+    def __str__(self) -> str:
+        """
+        TODO:
+        Work around for the PyCharm static-analyzer
+
+        Returns:  string value
+
+        """
+        return self.value
 
 
 @dataclass

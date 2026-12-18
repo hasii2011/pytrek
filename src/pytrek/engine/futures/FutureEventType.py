@@ -1,9 +1,13 @@
 
-from enum import StrEnum
+from enum import Enum
 
 
-# noinspection SpellCheckingInspection
-class FutureEventType(StrEnum):
+class FutureEventType(str, Enum):
+    """
+    TODO:
+    This should be just StrEnum.  But there is a
+    known PyCharm static-analyzer quirk with enum.StrEnum
+    """
 
     SPY                             = 'Spy'                     # spy event happens always (no future[] entry)    FSPY
     SUPER_NOVA                      = 'Super Nova'              # Supernova                                       FSNOVA

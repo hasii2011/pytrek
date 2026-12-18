@@ -451,11 +451,7 @@ class Intelligence(metaclass=SingletonV3):
 
     def computeRandomPlanetType(self) -> PlanetType:
 
-        planetTypeList = [name for name in dir(PlanetType) if not name.startswith('_')]
-
-        planetName: str = choice(planetTypeList)
-
-        return PlanetType(planetName)
+        return choice(list(PlanetType))
 
     def computeBaseAttackInterval(self, remainingGameTime: float) -> float:
         interval: float = self.exponentialRandom(0.3 * remainingGameTime)
