@@ -1,23 +1,33 @@
 
 from typing import Dict
+from typing import List
 from typing import NewType
 
 from math import degrees
 
+from pytrek.SoundMachine import SoundMachine
 from pytrek.engine.Computer import Computer
 from pytrek.engine.Direction import Direction
 from pytrek.engine.DirectionData import DirectionData
 from pytrek.engine.PlayerType import PlayerType
 from pytrek.engine.ShieldHitData import ShieldHitData
+from pytrek.engine.ShipCondition import ShipCondition
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.GameOutcome import GameOutcome
 from pytrek.engine.devices.DeviceStatus import DeviceStatus
 from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceManager import DeviceManager
 
+from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
+from pytrek.gui.MessageConsoleSection import MessageConsoleSection
+from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.gui.gamepieces.klingon.Klingon import Klingon
 
+from pytrek.mediators.KlingonTorpedoMediator import KlingonTorpedoMediator
+from pytrek.mediators.base.BaseTorpedoMediator import BaseTorpedoMediator
+
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.GameSettings import GameSettings
 
@@ -376,6 +386,115 @@ class TestGameEngine(ProjectTestBase):
         self.assertEqual(shieldHitData.degradedTorpedoHitValue, 1000, 'We should get whacked')
 
         self._devices.setDeviceStatus(DeviceType.Shields, saveShieldStatus)
+
+    def testComputeShieldHitDamagedShieldsBypass(self):
+
+        self._devices.setDeviceDamage(DeviceType.Shields, 2.0)
+        self._devices.setDeviceStatus(DeviceType.Shields, DeviceStatus.Up)
+
+        shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(
+            torpedoHit=1000.0,
+            currentShieldPower=self._gameSettings.defaultFullShields
+        )
+
+        self.assertEqual(0.0, shieldHitData.shieldAbsorptionValue, 'Damaged shields should not absorb hit')
+        self.assertEqual(1000.0, shieldHitData.degradedTorpedoHitValue, 'Damaged shields should pass full hit through')
+
+        self._devices.setDeviceDamage(DeviceType.Shields, 0.0)
+
+    def testComputeShieldHitDockedBoost(self):
+
+        saveCondition: ShipCondition = self._gameState.shipCondition
+        self._gameState.shipCondition = ShipCondition.Docked
+
+        shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(
+            torpedoHit=1000.0,
+            currentShieldPower=self._gameSettings.defaultFullShields / 2.0
+        )
+
+        self.assertAlmostEqual(0.0, shieldHitData.degradedTorpedoHitValue, delta=0.0001, msg='Docked 2.1x starbase boost should absorb hit')
+        self.assertAlmostEqual(840.8, shieldHitData.shieldAbsorptionValue, delta=0.0001, msg='Shields should drain 80% of boosted deflected hit')
+
+        self._gameState.shipCondition = saveCondition
+
+    def testComputeShieldHitMidShieldChangeFactor(self):
+
+        self._gameEngine.shieldsChanged = True
+        with patch.object(self._gameEngine._intelligence, 'rand', return_value=0.5):
+            shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(
+                torpedoHit=1000.0,
+                currentShieldPower=self._gameSettings.defaultFullShields
+            )
+
+        self.assertAlmostEqual(400.4, shieldHitData.shieldAbsorptionValue, delta=0.0001, msg='Mid-shield-change should scale absorption by 0.5')
+        self.assertAlmostEqual(499.5, shieldHitData.degradedTorpedoHitValue, delta=0.0001, msg='Mid-shield-change should let residual hit bleed through')
+
+        self._gameEngine.resetOperationTime()
+        self.assertFalse(self._gameEngine.shieldsChanged, 'resetOperationTime should clear shieldsChanged flag')
+
+    def testComputeEnemyAttackHitDockedSkipsDisruptorAllowsTorpedo(self):
+
+        saveCondition: ShipCondition = self._gameState.shipCondition
+        self._gameState.shipCondition = ShipCondition.Docked
+
+        klingon: Klingon = Klingon(coordinates=Coordinates(x=4, y=0))
+        klingon.power = 400.0
+        targetPosition: Coordinates = Coordinates(x=4, y=4)
+
+        with patch.object(self._gameEngine._intelligence, 'rand', return_value=0.5):
+            disruptorHit: float = self._gameEngine.computeEnemyAttackHit(shooter=klingon, targetPosition=targetPosition)
+
+        self.assertEqual(0.0, disruptorHit, 'Standard disruptor attack should be skipped while docked')
+        self.assertAlmostEqual(400.0, klingon.power, delta=0.0001, msg='Skipped disruptor should not decay enemy power')
+
+        with patch.object(self._gameEngine._intelligence, 'rand', return_value=0.0001):
+            torpedoHit: float = self._gameEngine.computeEnemyAttackHit(shooter=klingon, targetPosition=targetPosition)
+
+        self.assertGreater(torpedoHit, 0.0, 'Rare photon torpedo should still fire while docked')
+        self._gameState.shipCondition = saveCondition
+
+    def testDockedTorpedoBlastsEnterpriseOutOfDockAndOrdersCriticalHitBeforeEnergy(self):
+        """
+        Verifies a docked torpedo hit blasts the Enterprise out of dock and runs
+        critical-hit damage before energy drain.
+
+        Patches suppress audio playback, force a deterministic 500.0 hit, and use
+        side_effect recorders to append _applyCriticalHitDamage and
+        degradeEnergyLevel calls to callOrder so the assertion proves
+        _applyCriticalHitDamage ran before degradeEnergyLevel.
+        """
+
+        self.resetSingletons()
+        gameState:     GameState           = GameState()
+        deviceManager: DeviceManager       = DeviceManager()
+        consoleProxy:  MessageConsoleProxy = MessageConsoleProxy()
+        consoleProxy.console = MessageConsoleSection(left=0, bottom=0, width=100, height=100)
+
+        quadrant:   Quadrant   = Quadrant(coordinates=Coordinates(3, 3))
+        enterprise: Enterprise = Enterprise()
+        quadrant.placeEnterprise(enterprise=enterprise, coordinates=Coordinates(2, 2))
+        klingon: Klingon = quadrant.addKlingon()
+
+        gameState.shipCondition = ShipCondition.Docked
+        deviceManager.setDeviceStatus(DeviceType.Shields, DeviceStatus.Down)
+
+        callOrder: List[str] = []
+
+        def recordCriticalHit(hitValue: float):
+            callOrder.append(f'criticalHit:{hitValue:.0f}')
+
+        def recordEnergyDrain(energyToDrain: float):
+            callOrder.append(f'energyDrain:{energyToDrain:.0f}')
+
+        mediator: KlingonTorpedoMediator = KlingonTorpedoMediator()
+        with patch.object(SoundMachine, 'playSound'):
+            with patch.object(GameEngine, 'computeEnemyAttackHit', return_value=500.0):
+                with patch.object(BaseTorpedoMediator, '_applyCriticalHitDamage', side_effect=recordCriticalHit):
+                    with patch.object(GameEngine, 'degradeEnergyLevel', side_effect=recordEnergyDrain):
+                        mediator._computeDamage(quadrant=quadrant, shooter=klingon)
+
+        self.assertEqual(ShipCondition.Red, gameState.shipCondition, 'Docked torpedo hit should blast Enterprise out of dock')
+        self.assertEqual(['criticalHit:500', 'energyDrain:500'], callOrder, 'Critical-hit damage should run before energy drain')
 
     def testComputeEnemyTorpedoHit(self):
 

@@ -1,4 +1,6 @@
 
+from typing import Optional
+
 from logging import Logger
 from logging import getLogger
 
@@ -20,6 +22,7 @@ from pytrek.engine.devices.DeviceType import DeviceType
 from pytrek.engine.devices.DeviceManager import DeviceManager
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.ShieldHitData import ShieldHitData
+from pytrek.engine.ShipCondition import ShipCondition
 
 from pytrek.gui.gamepieces.Enterprise import Enterprise
 from pytrek.gui.gamepieces.GamePieceTypes import Enemy
@@ -61,6 +64,9 @@ SST_MIN_SHIELD_PROPORTION:               float = 0.1
 SST_SHIELD_HIT_OFFSET:                   float = 1.0
 SST_SHIELD_ABSORPTION_EFFICIENCY:        float = 0.8
 SST_NEGLIGIBLE_HIT_ENERGY_RATIO:         float = 0.005
+SST_DOCKED_SHIELD_MULTIPLIER:            float = 2.1
+SST_SHIELD_CHANGE_BASE:                  float = 0.25
+SST_SHIELD_CHANGE_RANGE:                 float = 0.5
 
 
 class GameEngine(metaclass=SingletonV3):
@@ -83,6 +89,7 @@ class GameEngine(metaclass=SingletonV3):
 
         self._accumulatedDelta: float = 0.0
         self._gameClock:        float = 0.0
+        self._shieldsChanged:   bool  = False
 
         self.logger.info(f'GameEngine initialized')
 
@@ -95,8 +102,17 @@ class GameEngine(metaclass=SingletonV3):
         """
         return self._gameClock
 
+    @property
+    def shieldsChanged(self) -> bool:
+        return self._shieldsChanged
+
+    @shieldsChanged.setter
+    def shieldsChanged(self, newValue: bool):
+        self._shieldsChanged = newValue
+
     def resetOperationTime(self):
         self._gameState.opTime = 0.0
+        self._shieldsChanged   = False
 
     def freezeState(self) -> GameEngineState:
         """
@@ -270,26 +286,53 @@ class GameEngine(metaclass=SingletonV3):
 
         return stopEnergy
 
-    def computeShieldHit(self, torpedoHit: float, currentShieldPower: float) -> ShieldHitData:
+    def computeShieldHit(
+        self,
+        torpedoHit:         float,
+        currentShieldPower: float,
+        shieldsChanged:     Optional[bool] = None
+    ) -> ShieldHitData:
         """
         Computes shield absorption and residual hull/energy damage using canonical
         SST2K ratios (battle.c attack()):
+          - Damaged or down shields absorb nothing and pass the full hit through
           - Minimum active shield deflection proportion: 0.1
+          - Docked Enterprise receives starbase shield boost (propor *= 2.1)
+          - Mid-shield-change attacks: if you raise or lower your shields on your turn, an enemy
+            attacking during that same turn catches the shields in transition (only partially
+            raised or lowered), scaling the deflected hit by 0.25 + randreal(0.5) (25%–75%)
           - Shield energy drain is 80% of deflected hit (absorb = 0.8 * hitsh)
           - Negligible bleed-through (< 0.5% of ship energy when propor > 0.1) is fully absorbed
 
         Args:
             torpedoHit:         The full incoming hit value
             currentShieldPower: Current shield energy remaining
+            shieldsChanged:     Optional override for mid-shield-change state (defaults to self._shieldsChanged)
 
         Returns: Computed shield hit data
         """
-        if self._deviceManager.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up:
+        shieldsActive: bool = (
+            self._deviceManager.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Up
+            and self._deviceManager.isDamaged(DeviceType.Shields) is False
+        )
+        if shieldsActive is True:
             shieldProportion: float = currentShieldPower / self._gameSettings.defaultFullShields
             if shieldProportion < SST_MIN_SHIELD_PROPORTION:
                 shieldProportion = SST_MIN_SHIELD_PROPORTION
 
-            shieldDeflectedHit:    float = (shieldProportion * torpedoHit) + SST_SHIELD_HIT_OFFSET
+            if self._gameState.shipCondition == ShipCondition.Docked:
+                shieldProportion *= SST_DOCKED_SHIELD_MULTIPLIER
+
+            shieldDeflectedHit: float = (shieldProportion * torpedoHit) + SST_SHIELD_HIT_OFFSET
+            if shieldsChanged is None:
+                isShieldsChanging: bool = self._shieldsChanged
+            else:
+                isShieldsChanging = shieldsChanged
+
+            if isShieldsChanging is True:
+                changeFactor: float = SST_SHIELD_CHANGE_BASE + (SST_SHIELD_CHANGE_RANGE * self._intelligence.rand())
+                shieldDeflectedHit *= changeFactor
+
             shieldAbsorptionValue: float = SST_SHIELD_ABSORPTION_EFFICIENCY * shieldDeflectedHit
             if shieldAbsorptionValue > currentShieldPower:
                 shieldAbsorptionValue = currentShieldPower
@@ -313,46 +356,47 @@ class GameEngine(metaclass=SingletonV3):
         Computes an incoming enemy attack hit value using canonical SST2K
         ratios (battle.c attack()):
           - Standard attacks (99.95% Klingon, 98.5% Commander, 93% SuperCommander)
-            use distance-attenuated disruptor/phaser power and decay shooter.power by 0.75x.
-          - Rare torpedo rolls (probability quadrupled when shooter.power < 500)
-            use the full photon torpedo formula via computeEnemyTorpedoHit().
+            are skipped when the Enterprise is docked; otherwise they use
+            distance-attenuated disruptor/phaser power and decay shooter.power by 0.75x.
+          - Rare torpedo random draws (probability quadrupled when shooter.power < 500)
+            fire even when docked and use the full photon torpedo formula via
+            computeEnemyTorpedoHit().
 
         Args:
             shooter:        The attacking enemy game piece
             targetPosition: Enterprise sector coordinates
 
-        Returns: Raw incoming hit value before shield deflection
+        Returns: Raw incoming hit value before shield deflection (0.0 if skipped)
         """
-        if shooter.power <= 0.0:
-            return 0.0
+        hitValue: float = 0.0
+        if shooter.power > 0.0:
+            torpedoDraw: float = self._intelligence.rand()
+            if shooter.power < SST_LOW_POWER_TORPEDO_THRESHOLD:
+                torpedoDraw *= SST_LOW_POWER_TORPEDO_MULTIPLIER
 
-        torpedoRoll: float = self._intelligence.rand()
-        if shooter.power < SST_LOW_POWER_TORPEDO_THRESHOLD:
-            torpedoRoll *= SST_LOW_POWER_TORPEDO_MULTIPLIER
+            torpedoThreshold: float = SST_KLINGON_TORPEDO_PROBABILITY
+            if isinstance(shooter, SuperCommander):
+                torpedoThreshold = SST_SUPER_COMMANDER_TORPEDO_PROBABILITY
+            elif isinstance(shooter, Commander):
+                torpedoThreshold = SST_COMMANDER_TORPEDO_PROBABILITY
 
-        torpedoThreshold: float = SST_KLINGON_TORPEDO_PROBABILITY
-        if isinstance(shooter, SuperCommander):
-            torpedoThreshold = SST_SUPER_COMMANDER_TORPEDO_PROBABILITY
-        elif isinstance(shooter, Commander):
-            torpedoThreshold = SST_COMMANDER_TORPEDO_PROBABILITY
-
-        if torpedoRoll <= torpedoThreshold:
-            hitValue: float = fabs(self.computeEnemyTorpedoHit(shooterPosition=shooter.gameCoordinates,
-                                                               targetPosition=targetPosition,
-                                                               klingonPower=shooter.power))
-        else:
-            deltaX:   float = float(shooter.gameCoordinates.x - targetPosition.x)
-            deltaY:   float = float(shooter.gameCoordinates.y - targetPosition.y)
-            distance: float = sqrt((deltaX * deltaX) + (deltaY * deltaY))
-            dustFac:  float = SST_DUST_FACTOR_BASE + (SST_DUST_FACTOR_RANGE * self._intelligence.rand())
-            hitValue = shooter.power * (dustFac ** distance)
-            shooter.power *= SST_ENEMY_POWER_DECAY_FACTOR
+            if torpedoDraw <= torpedoThreshold:
+                hitValue = fabs(self.computeEnemyTorpedoHit(shooterPosition=shooter.gameCoordinates,
+                                                            targetPosition=targetPosition,
+                                                            klingonPower=shooter.power))
+            elif self._gameState.shipCondition != ShipCondition.Docked:
+                deltaX:   float = float(shooter.gameCoordinates.x - targetPosition.x)
+                deltaY:   float = float(shooter.gameCoordinates.y - targetPosition.y)
+                distance: float = sqrt((deltaX * deltaX) + (deltaY * deltaY))
+                dustFac:  float = SST_DUST_FACTOR_BASE + (SST_DUST_FACTOR_RANGE * self._intelligence.rand())
+                hitValue = shooter.power * (dustFac ** distance)
+                shooter.power *= SST_ENEMY_POWER_DECAY_FACTOR
 
         return hitValue
 
     def computeEnemyTorpedoHit(self, shooterPosition: Coordinates, targetPosition: Coordinates, klingonPower: float) -> float:
         """
-        Called by computeEnemyAttackHit() whenever an enemy rolls a rare full photon torpedo
+        Called by computeEnemyAttackHit() whenever an enemy's random draw triggers a rare full photon torpedo
         (0.05% Klingon, 1.5% Commander, 7% Super-Commander, quadrupled when power < 500),
         matching SST2K's torpedo() hit formula.
 

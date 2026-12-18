@@ -348,24 +348,29 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
                 pass
 
     def _computeDamage(self, quadrant: Quadrant, shooter: BaseEnemy):
+        """
+        Resolves incoming enemy attack damage against the Enterprise.
 
-        if self._gameState.shipCondition == ShipCondition.Docked:
-            self._messageConsole.displayMessage('Starbase shields project the Enterprise. No damage')
+        While docked, standard enemy disruptor attacks are blocked by starbase
+        shields (hitValue == 0.0). If an enemy's random draw triggers a rare
+        photon torpedo, starbase-boosted shields absorb part of the hit and the
+        Enterprise is blasted out of dock.
+        """
+
+        hitValue: float = self._gameEngine.computeEnemyAttackHit(
+            shooter=cast(Enemy, shooter),
+            targetPosition=quadrant.enterpriseCoordinates
+        )
+        if hitValue <= 0.0:
+            if self._gameState.shipCondition == ShipCondition.Docked:
+                self._messageConsole.displayMessage('Starbase shields protect the Enterprise. No damage')
         else:
-            hitValue: float = self._gameEngine.computeEnemyAttackHit(shooter=cast(Enemy, shooter),
-                                                                     targetPosition=quadrant.enterpriseCoordinates)
-
             self._baseTorpedoMediatorLogger.info(f'Original Hit Value: {hitValue:.4f} {shooter=}')
-            effectiveShieldPower: float = self._gameState.shieldEnergy
-            if (
-                self._devices.isDamaged(DeviceType.Shields) is True
-                or self._devices.getDeviceStatus(DeviceType.Shields) == DeviceStatus.Down
-            ):
-                effectiveShieldPower = 0.0
+            wasDocked: bool = self._gameState.shipCondition == ShipCondition.Docked
 
             shieldHitData: ShieldHitData = self._gameEngine.computeShieldHit(
                 torpedoHit=hitValue,
-                currentShieldPower=effectiveShieldPower
+                currentShieldPower=self._gameState.shieldEnergy
             )
 
             self._baseTorpedoMediatorLogger.info(f'{shieldHitData=}')
@@ -375,12 +380,19 @@ class BaseTorpedoMediator(MissesMediator, metaclass=ABCMeta):
             self._soundMachine.playSound(SoundType.ShieldHit)
             self._gameEngine.degradeShields(shieldAbsorptionValue)
 
+            if wasDocked is True:
+                self._gameState.shipCondition = ShipCondition.Red
+                self._messageConsole.displayMessage(
+                    '***Enterprise blasted out of dock!',
+                    messageType=ConsoleMessageType.Warning
+                )
+
             shieldPercentage: int = round((self._gameState.shieldEnergy / self._gameSettings.defaultFullShields) * 100)
             if degradedTorpedoHitValue > 0.0:
                 shieldMsg: str = f'Shields at {shieldPercentage} percent.  Enterprise energy degraded by: {degradedTorpedoHitValue:.2f}'
                 self._messageConsole.displayMessage(shieldMsg)
-                self._gameEngine.degradeEnergyLevel(degradedTorpedoHitValue)
                 self._applyCriticalHitDamage(hitValue=degradedTorpedoHitValue)
+                self._gameEngine.degradeEnergyLevel(degradedTorpedoHitValue)
             else:
                 self._messageConsole.displayMessage(f'Shields absorbed attack.  Shields at {shieldPercentage} percent.')
 
