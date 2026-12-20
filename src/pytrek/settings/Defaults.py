@@ -18,3 +18,9 @@ DEFAULT_LONE_COMMANDER_PROBABILITY:    float = 0.25
 # This multiplier is now player-configurable; revisit the default
 # (e.g. 1.0 for less frequent supernovas) after playtesting.
 DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER: float = 1.0
+
+# Long-range transporter beam probability defaults:
+#   probability = baseProbability * (decayPerQuadrant ** distance)
+#   0 quadrants (same quadrant): 90.0%, ~3.15 quadrants: 50.0%
+DEFAULT_TRANSPORTER_BASE_PROBABILITY:   float = 0.9
+DEFAULT_TRANSPORTER_DECAY_PER_QUADRANT: float = 0.83

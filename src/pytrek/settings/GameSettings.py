@@ -13,6 +13,8 @@ from codeallybasic.SingletonV3 import SingletonV3
 
 from pytrek.Constants import APPLICATION_NAME
 from pytrek.Constants import GAME_SETTINGS_FILE_NAME
+from pytrek.Constants import MIN_SECTOR_X_COORDINATE
+from pytrek.Constants import MIN_SECTOR_Y_COORDINATE
 
 from pytrek.engine.EnemyMovementMode import EnemyMovementMode
 from pytrek.engine.GameType import GameType
@@ -30,6 +32,8 @@ from pytrek.settings.Defaults import DEFAULT_LONE_COMMANDER_PROBABILITY
 from pytrek.settings.Defaults import DEFAULT_MAXIMUM_COMMANDERS
 from pytrek.settings.Defaults import DEFAULT_SST_BASE_TIME_FACTOR
 from pytrek.settings.Defaults import DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER
+from pytrek.settings.Defaults import DEFAULT_TRANSPORTER_BASE_PROBABILITY
+from pytrek.settings.Defaults import DEFAULT_TRANSPORTER_DECAY_PER_QUADRANT
 from pytrek.settings.SoundVolume import SoundVolume
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
@@ -125,7 +129,7 @@ SECTION_DEVELOPER: ValueDescriptions = ValueDescriptions(
 SECTION_DEBUG: ValueDescriptions = ValueDescriptions(
     {
         KeyName('manualPlaceShipInQuadrant'):                ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
-        KeyName('manualSectorCoordinates'):                  ValueDescription(defaultValue='0,0',   deserializer=Coordinates.toCoordinates),
+        KeyName('manualSectorCoordinates'):                  ValueDescription(defaultValue=f'{MIN_SECTOR_X_COORDINATE},{MIN_SECTOR_Y_COORDINATE}', deserializer=Coordinates.toCoordinates),
         KeyName('addKlingons'):                              ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
         KeyName('klingonCount'):                             ValueDescription(defaultValue='1',     deserializer=SecureConversions.secureInteger),
         KeyName('addCommanders'):                            ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
@@ -156,12 +160,20 @@ SECTION_DEBUG: ValueDescriptions = ValueDescriptions(
         KeyName('testLosingGame'):                           ValueDescription(defaultValue='False', deserializer=SecureConversions.secureBoolean),
     }
 )
+SECTION_PROBABILITIES: ValueDescriptions = ValueDescriptions(
+    {
+        KeyName('transporterBaseProbability'):   ValueDescription(defaultValue=str(DEFAULT_TRANSPORTER_BASE_PROBABILITY),   deserializer=SecureConversions.secureFloat),
+        KeyName('transporterDecayPerQuadrant'):  ValueDescription(defaultValue=str(DEFAULT_TRANSPORTER_DECAY_PER_QUADRANT), deserializer=SecureConversions.secureFloat),
+    }
+)
+
 GAME_SETTINGS_SECTIONS: Sections = Sections(
     {
         SectionName('Limits'):        SECTION_LIMITS,
         SectionName('Power'):         SECTION_POWER,
         SectionName('GameLevel'):     SECTION_GAME_LEVEL,
         SectionName('Factors'):       SECTION_FACTORS,
+        SectionName('Probabilities'): SECTION_PROBABILITIES,
         SectionName('TorpedoSpeeds'): SECTION_SPEED_SETTINGS,
         SectionName('Developer'):     SECTION_DEVELOPER,
         SectionName('Debug'):         SECTION_DEBUG,

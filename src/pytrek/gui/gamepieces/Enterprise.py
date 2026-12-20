@@ -13,15 +13,16 @@ class Enterprise(
     SmoothMotion
 ):
 
-    FILENAME: str = 'EnterpriseD.png'
+    FILENAME:       str   = 'EnterpriseD.png'
+    ROTATION_ANGLE: int   = 270   # Orientation of sprite;  Zero is point straight right
+    SPRITE_SCALE:   float = 0.0625
 
     def __init__(self):
 
         self.logger: Logger = getLogger(__name__)
 
-        self.imageRotation = 0
-        GamePiece.__init__(self, filename=Enterprise.FILENAME)
-        SmoothMotion.__init__(self, imageRotation=125)
+        GamePiece.__init__(self, filename=Enterprise.FILENAME, scale=Enterprise.SPRITE_SCALE)
+        SmoothMotion.__init__(self)
 
     def update(self, delta_time: float = 1 / 60, *args, **kwargs):
 

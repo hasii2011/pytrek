@@ -4,6 +4,7 @@ from logging import getLogger
 
 from pytrek.GameState import GameState
 
+from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
 from pytrek.engine.Intelligence import TractorBeamComputation
 
@@ -36,6 +37,7 @@ class FutureEventHandlers:
 
         self.logger:            Logger           = getLogger(__name__)
         self._gameState:        GameState        = GameState()
+        self._gameEngine:       GameEngine       = GameEngine()
         self._galaxy:           Galaxy           = Galaxy()
         self._intelligence:     Intelligence     = Intelligence()
         self._galaxyMediator:   GalaxyMediator   = GalaxyMediator()
@@ -68,9 +70,9 @@ class FutureEventHandlers:
         self._messageConsole.displayMessage(f'Supernova in {quadrant.coordinates}; caution advised.',
                                             messageType=ConsoleMessageType.Warning)
 
-        self._decrementEnemyCount(quadrant=quadrant, enemyName='Klingon')
-        self._decrementEnemyCount(quadrant=quadrant, enemyName='Commander')
-        self._decrementEnemyCount(quadrant=quadrant, enemyName='SuperCommander')
+        self._decrementEnemyCount(quadrant=quadrant, enemies=quadrant.klingons, enemyName='Klingon')
+        self._decrementEnemyCount(quadrant=quadrant, enemies=quadrant.commanders, enemyName='Commander')
+        self._decrementEnemyCount(quadrant=quadrant, enemies=quadrant.superCommanders, enemyName='SuperCommander')
 
         if quadrant.hasStarBase is True:
             self._gameState.starBaseCount -= 1
@@ -169,29 +171,19 @@ class FutureEventHandlers:
         # does not re-fire it on subsequent ticks while currentStarDate >= eventStartDate.
         eventEngine.unScheduleEvent(FutureEventType.COMMANDER_DESTROYS_BASE)
 
-    def _decrementEnemyCount(self, quadrant: Quadrant, enemyName: str):
+    def _decrementEnemyCount(self, quadrant: Quadrant, enemies: Enemies, enemyName: str):
         """
-        Decrement the appropriate enemy count
+        Destroys all enemies in the given quadrant list, updates both quadrant
+        and GameState counts via GameEngine, and announces the total destroyed.
 
         Args:
-            quadrant:   A randomly generated quadrant
-            enemyName:  The enemy name, 'Klingon', 'Commander', 'SuperCommander'
-
-        I normally don't like to write dynamically generated codes like this.  However,
-        I could not in good conscience duplicate this code three times;  I know it is
-        very 'Pythonic', but very high maintenance
+            quadrant:   Quadrant hit by the supernova
+            enemies:    Enemy list within the quadrant to destroy
+            enemyName:  Display name ('Klingon', 'Commander', 'SuperCommander')
         """
-        gsPropertyName: str = f'remaining{enemyName}s'
-        qPropertyName:  str = f'{enemyName[0].lower()}{enemyName[1:]}s'
-
-        enemies: Enemies = getattr(quadrant, qPropertyName)
         enemyCount: int = len(enemies)
         for enemy in enemies:
-            quadrant.decrementEnemyCount(enemy)
-            remainingEnemyCount: int = getattr(self._gameState, gsPropertyName)
-            remainingEnemyCount -= 1
-            assert remainingEnemyCount >= 0, f'{enemyName=}  Logic error;  Fix it !'
-            setattr(self._gameState, gsPropertyName, remainingEnemyCount)
+            self._gameEngine.decrementEnemyCount(enemy=enemy)
 
             enemy.power = 0
             enemy.remove_from_sprite_lists()
@@ -206,8 +198,6 @@ class FutureEventHandlers:
             message = f'{enemyCount} {enemyName} destroyed'
 
         if enemyCount > 0:
-            self._gameState.recomputeRemainingGameTime()
-            self.logger.debug(f'{message}')
             self._messageConsole.displayMessage(message)
 
     def _resolveAttackTargetCoordinates(self, requestedCoordinates: Coordinates | None) -> Coordinates | None:

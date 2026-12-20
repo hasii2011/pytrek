@@ -2,7 +2,7 @@
 from enum import Enum
 
 
-class DeviceType(Enum):
+class DeviceType(str, Enum):
 
     ShortRangeSensors = 'Short-Range Sensors'
     LongRangeSensors  = 'Long-Range Sensors'

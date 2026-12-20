@@ -1,11 +1,15 @@
 
 from typing import List
-from typing import NewType
 from typing import cast
+from typing import NewType
 
 from logging import Logger
 from logging import getLogger
 
+from random import choice
+
+from pytrek.Constants import MAXIMUM_COORDINATE
+from pytrek.Constants import MINIMUM_COORDINATE
 from pytrek.Constants import QUADRANT_COLUMNS
 from pytrek.Constants import QUADRANT_ROWS
 
@@ -24,6 +28,10 @@ from pytrek.gui.gamepieces.PlanetType import PlanetType
 from pytrek.gui.gamepieces.supercommander.SuperCommander import SuperCommander
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import CoordinatesState
+from pytrek.model.FrozenStates import EnemyState
+from pytrek.model.FrozenStates import PlanetState
+from pytrek.model.FrozenStates import QuadrantState
 from pytrek.model.Sector import Sector
 from pytrek.model.SectorType import SectorType
 
@@ -53,9 +61,6 @@ class Quadrant:
         self._gameEngine:   GameEngine   = GameEngine()
         self._gameSettings: GameSettings = GameSettings()
 
-        self._klingonCount:        int = 0
-        self._commanderCount:      int = 0
-        self._superCommanderCount: int = 0
         self._hasStarBase:    bool = False
         self._hasPlanet:      bool = False
         self._hasSuperNova:   bool = False
@@ -86,15 +91,15 @@ class Quadrant:
         """
         if self._enterpriseCoordinates is not None:
 
-            oldEnterpriseRow = self._sectors[self._enterpriseCoordinates.y]
-            oldSector: Sector = oldEnterpriseRow[self._enterpriseCoordinates.x]
+            oldEnterpriseRow = self._sectors[self._enterpriseCoordinates.y - 1]
+            oldSector: Sector = oldEnterpriseRow[self._enterpriseCoordinates.x - 1]
             oldSector.type   = SectorType.EMPTY
             oldSector.sprite = None
 
         self.logger.debug(f"Placing enterprise @quadrant: {coordinates}")
 
-        sectorRow: SectorRow = self._sectors[coordinates.y]
-        sector: Sector = sectorRow[coordinates.x]
+        sectorRow: SectorRow = self._sectors[coordinates.y - 1]
+        sector: Sector = sectorRow[coordinates.x - 1]
 
         sector.type        = SectorType.ENTERPRISE
         sector.coordinates = coordinates
@@ -137,28 +142,15 @@ class Quadrant:
 
     @property
     def klingonCount(self) -> int:
-        """"""
-        return self._klingonCount
-
-    @klingonCount.setter
-    def klingonCount(self, newValue: int):
-        self._klingonCount = newValue
+        return len(self._klingons)
 
     @property
     def commanderCount(self) -> int:
-        return self._commanderCount
-
-    @commanderCount.setter
-    def commanderCount(self, newValue: int):
-        self._commanderCount = newValue
+        return len(self._commanders)
 
     @property
     def superCommanderCount(self) -> int:
-        return self._superCommanderCount
-
-    @superCommanderCount.setter
-    def superCommanderCount(self, newValue: int):
-        self._superCommanderCount = newValue
+        return len(self._superCommanders)
 
     @property
     def klingons(self) -> Enemies:
@@ -235,8 +227,8 @@ class Quadrant:
         Returns:  The sector at x,y
 
         """
-        sectorRow: SectorRow = self._sectors[sectorCoordinates.y]
-        sector:    Sector    = sectorRow[sectorCoordinates.x]
+        sectorRow: SectorRow = self._sectors[sectorCoordinates.y - 1]
+        sector:    Sector    = sectorRow[sectorCoordinates.x - 1]
 
         return sector
 
@@ -246,7 +238,6 @@ class Quadrant:
 
         Returns:  The 'added' Klingon
         """
-        self._klingonCount += 1
         klingon: Klingon = self._placeAKlingon()
         self._klingons.append(cast(Enemy, klingon))
 
@@ -258,7 +249,6 @@ class Quadrant:
 
         Returns:  The 'added' Commander
         """
-        self._commanderCount += 1
         commander: Commander = self._placeACommander()
 
         self._commanders.append(cast(Enemy, commander))
@@ -271,7 +261,6 @@ class Quadrant:
 
         Returns:  The 'added' SuperCommander
         """
-        self._superCommanderCount += 1
         superCommander: SuperCommander = self._placeASuperCommander()
         
         self._superCommanders.append(cast(Enemy, superCommander))
@@ -308,6 +297,33 @@ class Quadrant:
             sector = self.getSector(randomSectorCoordinates)
 
         return sector
+
+    def findEmptyAdjacentSector(self, centerCoordinates: Coordinates) -> Sector | None:
+        """
+        Finds a uniformly random empty sector immediately adjacent (8-way) to
+        centerCoordinates within the quadrant bounds.
+
+        Args:
+            centerCoordinates: Sector coordinates to search around
+
+        Returns: An empty adjacent Sector, or None if all neighbors are occupied
+        """
+        emptyNeighbors: List[Sector] = []
+        for deltaY in (-1, 0, 1):
+            for deltaX in (-1, 0, 1):
+                if deltaX == 0 and deltaY == 0:
+                    continue
+                neighborX: int = centerCoordinates.x + deltaX
+                neighborY: int = centerCoordinates.y + deltaY
+                if MINIMUM_COORDINATE <= neighborX <= MAXIMUM_COORDINATE and MINIMUM_COORDINATE <= neighborY <= MAXIMUM_COORDINATE:
+                    candidate: Sector = self.getSector(Coordinates(x=neighborX, y=neighborY))
+                    if candidate.type == SectorType.EMPTY:
+                        emptyNeighbors.append(candidate)
+
+        if len(emptyNeighbors) == 0:
+            return None
+
+        return choice(emptyNeighbors)
 
     def isSectorEmpty(self, sectorCoordinates: Coordinates) -> bool:
         """
@@ -358,7 +374,6 @@ class Quadrant:
             return None
 
         commander: Commander = cast(Commander, self._commanders.pop())
-        self._commanderCount -= 1
         sector: Sector = self.getSector(commander.gameCoordinates)
         sector.type   = SectorType.EMPTY
         sector.sprite = None
@@ -385,7 +400,6 @@ class Quadrant:
         commander.lastTimeCheck     = round(self._gameEngine.gameClock)
         commander.timeSinceMovement = self._gameEngine.gameClock
 
-        self._commanderCount += 1
         self._commanders.append(cast(Enemy, commander))
 
     def removeStarBase(self):
@@ -403,18 +417,71 @@ class Quadrant:
             self._starBaseCoordinates = None
             self._hasStarBase = False
 
-    def decrementEnemyCount(self, enemy: Enemy):
+    def freezeState(self) -> QuadrantState:
         """
-        Decrements the appropriate counter
+        Serializes this quadrant's state to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary containing scanned/supernova flags, starbase, planet, and enemies
+        """
+        starBaseCoordsData: CoordinatesState | None = None
+        if self._starBaseCoordinates is not None:
+            starBaseCoordsData = self._starBaseCoordinates.toJson()
+
+        planetData: PlanetState | None = None
+        if self._planet is not None:
+            planetData = {
+                'planetType':  self._planet.planetType.name,
+                'coordinates': self._planet.gameCoordinates.toJson(),
+            }
+
+        return {
+            'coordinates':         self._coordinates.toJson(),
+            'scanned':             self._scanned,
+            'hasSuperNova':        self._hasSuperNova,
+            'hasStarBase':         self._hasStarBase,
+            'starBaseCoordinates': starBaseCoordsData,
+            'hasPlanet':           self._hasPlanet,
+            'planet':              planetData,
+            'klingons':            self._serializeEnemies(self._klingons),
+            'commanders':          self._serializeEnemies(self._commanders),
+            'superCommanders':     self._serializeEnemies(self._superCommanders),
+        }
+
+    def thawState(self, quadrantData: QuadrantState):
+        """
+        Restores this quadrant's state in-place from a frozen state dictionary.
+
         Args:
-            enemy:  The enemy we just whacked
+            quadrantData: Frozen quadrant dictionary produced by freezeState()
         """
-        if isinstance(enemy, Klingon):
-            self._klingonCount -= 1
-        elif isinstance(enemy, Commander):
-            self._commanderCount -= 1
-        elif isinstance(enemy, SuperCommander):
-            self._superCommanderCount -= 1
+        self._clearQuadrantState()
+
+        self._scanned      = bool(quadrantData['scanned'])
+        self._hasSuperNova = bool(quadrantData['hasSuperNova'])
+
+        starBaseCoordsData: CoordinatesState | None = quadrantData['starBaseCoordinates']
+        if bool(quadrantData['hasStarBase']) is True and starBaseCoordsData is not None:
+            sbCoords: Coordinates = self._coordsFromDict(starBaseCoordsData)
+            sbSector: Sector      = self.getSector(sbCoords)
+            sbSector.type         = SectorType.STARBASE
+            self._starBaseCoordinates = sbCoords
+            self._starBase            = StarBase(sectorCoordinates=sbCoords)
+            sbSector.sprite           = self._starBase
+            self._hasStarBase         = True
+
+        planetData: PlanetState | None = quadrantData['planet']
+        if bool(quadrantData['hasPlanet']) is True and planetData is not None:
+            planetCoords: Coordinates = self._coordsFromDict(planetData['coordinates'])
+            planetType:   PlanetType  = PlanetType[planetData['planetType']]
+            planetSector: Sector      = self.getSector(planetCoords)
+            planetSector.type         = SectorType.PLANET
+            self._planet              = Planet(planetType=planetType, sectorCoordinates=planetCoords)
+            self._hasPlanet           = True
+
+        self._reloadEnemies(enemyListData=quadrantData['klingons'],        sectorType=SectorType.KLINGON)
+        self._reloadEnemies(enemyListData=quadrantData['commanders'],      sectorType=SectorType.COMMANDER)
+        self._reloadEnemies(enemyListData=quadrantData['superCommanders'], sectorType=SectorType.SUPER_COMMANDER)
 
     def _placeAKlingon(self) -> Klingon:
         """
@@ -498,7 +565,7 @@ class Quadrant:
             enemy: Enemy = zombie
             if enemy.power <= 0.0:
                 self.logger.info(f'Found dead enemy: {enemy.id}')
-                self.decrementEnemyCount(enemy=enemy)
+                enemy.remove_from_sprite_lists()
                 sector: Sector = self.getSector(enemy.gameCoordinates)
                 sector.type   = SectorType.EMPTY
                 sector.sprite = None
@@ -508,9 +575,9 @@ class Quadrant:
         return liveEnemies
 
     def _createQuadrant(self):
-        for y in range(QUADRANT_ROWS):
+        for y in range(1, QUADRANT_ROWS + 1):
             row: SectorRow = SectorRow([])
-            for x in range(QUADRANT_COLUMNS):
+            for x in range(1, QUADRANT_COLUMNS + 1):
 
                 coordinates: Coordinates = Coordinates(x=x, y=y)
                 sector: Sector = Sector(sprite=None, type=SectorType.EMPTY, coordinates=coordinates)
@@ -518,13 +585,92 @@ class Quadrant:
                 self.logger.debug(f'Created empty sector ({x},{y})')
             self._sectors.append(row)
 
+    def _clearQuadrantState(self):
+        """
+        Clears all sector contents, sprites, and enemy/object references in-place.
+        """
+        for enemy in self._klingons + self._commanders + self._superCommanders:
+            enemy.remove_from_sprite_lists()
+
+        if self._starBase is not None:
+            self._starBase.remove_from_sprite_lists()
+
+        self._klingons            = Enemies([])
+        self._commanders          = Enemies([])
+        self._superCommanders     = Enemies([])
+
+        self._hasStarBase         = False
+        self._starBase            = None
+        self._starBaseCoordinates = None
+        self._hasPlanet           = False
+        self._planet              = None
+        self._enterprise          = None
+        self._enterpriseCoordinates = None
+        self._hasSuperNova        = False
+        self._scanned             = False
+
+        for row in self._sectors:
+            for sector in row:
+                sector.type   = SectorType.EMPTY
+                sector.sprite = None
+
+    def _serializeEnemies(self, enemies: Enemies) -> List[EnemyState]:
+        """
+        Serializes an enemy list into JSON-compatible dictionaries.
+        """
+        serialized: List[EnemyState] = []
+        for enemy in enemies:
+            serialized.append({
+                'coordinates':    enemy.gameCoordinates.toJson(),
+                'power':          enemy.power,
+                'moveInterval':   enemy.moveInterval,
+                'firingInterval': enemy.firingInterval,
+            })
+        return serialized
+
+    def _reloadEnemies(self, enemyListData: List[EnemyState], sectorType: SectorType):
+        """
+        Reconstructs enemies of the specified SectorType from saved JSON data.
+        """
+        for enemyData in enemyListData:
+            coords:         Coordinates = self._coordsFromDict(enemyData['coordinates'])
+            moveInterval:   int         = int(enemyData['moveInterval'])
+            firingInterval: int         = int(enemyData['firingInterval'])
+            power:          float       = float(enemyData['power'])
+
+            enemy: Enemy
+            if sectorType == SectorType.KLINGON:
+                klingon: Klingon = Klingon(coordinates=coords, moveInterval=moveInterval)
+                enemy = cast(Enemy, klingon)
+                self._klingons.append(enemy)
+            elif sectorType == SectorType.COMMANDER:
+                commander: Commander = Commander(coordinates=coords, moveInterval=moveInterval)
+                enemy = cast(Enemy, commander)
+                self._commanders.append(enemy)
+            else:
+                superCommander: SuperCommander = SuperCommander(coordinates=coords, moveInterval=moveInterval)
+                enemy = cast(Enemy, superCommander)
+                self._superCommanders.append(enemy)
+
+            enemy.power             = power
+            enemy.firingInterval    = firingInterval
+            enemy.lastTimeCheck     = round(self._gameEngine.gameClock)
+            enemy.timeSinceMovement = self._gameEngine.gameClock
+
+            sector: Sector = self.getSector(coords)
+            sector.type    = sectorType
+            sector.sprite  = enemy
+
+    def _coordsFromDict(self, coordDict: CoordinatesState) -> Coordinates:
+        return Coordinates(x=int(coordDict['x']), y=int(coordDict['y']))
+
     def __str__(self) -> str:
 
         depiction: str = (
             f'coordinates={self.coordinates} '
             f'klingonCount={self.klingonCount} '
             f'commanderCount={self.commanderCount} '
-            f'superCommanderCount={self._superCommanderCount} '
+            f'superCommanderCount={self.superCommanderCount} '
             f'hasStarBase={self.hasStarBase}'
         )
 

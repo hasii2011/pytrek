@@ -55,6 +55,24 @@ class TestCommandParser(UnitTestBase):
 
         self.assertEqual(CommandType.Chart, parseCommand.commandType, 'Invalid chart command')
 
+    def testChartAbbreviation(self):
+
+        parseCommand: ParsedCommand = self._processCommand('c')
+
+        self.assertEqual(CommandType.Chart, parseCommand.commandType, 'Invalid chart abbreviation')
+
+    def testCallCommand(self):
+
+        parseCommand: ParsedCommand = self._processCommand('call')
+
+        self.assertEqual(CommandType.Call, parseCommand.commandType, 'Invalid call command')
+
+    def testCallCommandCaseInsensitive(self):
+
+        parseCommand: ParsedCommand = self._processCommand('CALL')
+
+        self.assertEqual(CommandType.Call, parseCommand.commandType, 'Invalid uppercase call command')
+
     def testLongRangeScanCommand(self):
         parseCommand: ParsedCommand = self._processCommand('L')
 
@@ -70,6 +88,18 @@ class TestCommandParser(UnitTestBase):
 
         self.assertEqual(CommandType.Phasers, parseCommand.commandType, 'Invalid command')
         self.assertEqual(250, parseCommand.phaserAmountToFire, 'Invalid Phaser power')
+        self.assertTrue(parseCommand.raiseShieldsAfterPhasers, 'Shields should default to raising after phasers')
+
+    def testPhasersNoShieldRaiseOption(self):
+        parseCommand: ParsedCommand = self._processCommand('phasers 250 no')
+
+        self.assertEqual(CommandType.Phasers, parseCommand.commandType)
+        self.assertEqual(250, parseCommand.phaserAmountToFire)
+        self.assertFalse(parseCommand.raiseShieldsAfterPhasers)
+
+    def testPhasersInvalidOptionRejected(self):
+        with self.assertRaises(InvalidCommandValueException):
+            self._processCommand('phasers 250 maybe')
 
     def testPhotonsCommand(self):
 
@@ -140,7 +170,7 @@ class TestCommandParser(UnitTestBase):
     def testMoveAutomaticOutOfBoundsCoordinate(self):
 
         with self.assertRaises(InvalidCommandValueException):
-            self._processCommand('move automatic 3 7 5 8')
+            self._processCommand('move automatic 3 7 5 9')
 
     def testMoveAutoWithinQuadrant(self):
 
@@ -149,6 +179,34 @@ class TestCommandParser(UnitTestBase):
         expectedSectorCoordinates:   Coordinates = Coordinates(x=3, y=7)
         self.assertEqual(expectedSectorCoordinates,   parsedCommand.automaticMoveData.sectorCoordinates, 'Invalid Sector')
         self.assertTrue(parsedCommand.automaticMoveData.sectorMove, 'This IS a sector move')
+
+    def testFreezeDefault(self):
+        parsedCommand: ParsedCommand = self._processCommand('freeze')
+        self.assertEqual(CommandType.Freeze, parsedCommand.commandType)
+        self.assertEqual('', parsedCommand.saveFileName)
+
+    def testFreezeNamedPreservesCase(self):
+        parsedCommand: ParsedCommand = self._processCommand('freeze MyCampaign')
+        self.assertEqual(CommandType.Freeze, parsedCommand.commandType)
+        self.assertEqual('MyCampaign', parsedCommand.saveFileName)
+
+    def testFrozenDefault(self):
+        parsedCommand: ParsedCommand = self._processCommand('frozen')
+        self.assertEqual(CommandType.Frozen, parsedCommand.commandType)
+        self.assertEqual('', parsedCommand.saveFileName)
+
+    def testFrozenNamedPreservesCase(self):
+        parsedCommand: ParsedCommand = self._processCommand('frozen MyCampaign')
+        self.assertEqual(CommandType.Frozen, parsedCommand.commandType)
+        self.assertEqual('MyCampaign', parsedCommand.saveFileName)
+
+    def testFreezeAbbreviationRejected(self):
+        with self.assertRaises(InvalidCommandException):
+            self._processCommand('fr')
+
+    def testFreezeInvalidPathRejected(self):
+        with self.assertRaises(InvalidCommandValueException):
+            self._processCommand('freeze ../bad')
 
     def _processCommand(self, commandStr: str) -> ParsedCommand:
 

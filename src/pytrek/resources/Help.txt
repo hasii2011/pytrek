@@ -26,7 +26,7 @@ D         DOCK                                   (none)
 L         LRSCAN                                 long-range sensors
 M         MOVE <MANUAL> <DISPLACEMENT>           warp engines
           MOVE AUTOMATIC <DESTINATION>           warp engines and computer
-P         PHASERS <TOTAL AMOUNT>                 phasers and computer
+P         PHASERS <TOTAL AMOUNT> [NO]            phasers and computer
           PHASERS AUTOMATIC <TOTAL AMOUNT>       phasers, computer, sr
                                                  sensors
           PHASERS MANUAL <AMT1> <AMT2> ...       phasers
@@ -68,7 +68,7 @@ Shortest abbreviation:  D
   You may not dock while in standard orbit around a planet.
 
   Star-bases have their own deflector shields, so you are completely
-  safe from phaser attack while docked.  You are also safe from
+  safe from Phaser attack while docked.  You are also safe from
   long-range tractor beams.
 
   Star-bases also have both short and long range sensors, which you can
@@ -182,5 +182,48 @@ Full command:  REST <NUMBER OF STAR DATES>
   It is not generally advisable to rest while you are under attack by
   Klingons.
 
+
+***********
+* PHASERS *
+***********
+Mnemonic:  PHASERS
+Shortest abbreviation:  P
+Full command:  PHASERS <AMOUNT> [NO]
+
+  Fires phasers across enemies in the current quadrant using <AMOUNT> as
+  a shared energy budget.
+
+  A safety interlock prevents phasers from firing through raised shields.
+  When shields are up, high-speed shield control automatically activates
+  to lower shields, fire, and raise them again at a cost of 200 units of
+  energy (in addition to <AMOUNT>).  You must have at least
+  <AMOUNT> + 200 units of energy available.
+
+  Adding the optional NO (or N) flag lowers your shields without paying
+  the 200-unit cost and leaves them down after firing.
+
+
+**********
+* FREEZE *
+**********
+Mnemonic:  FREEZE
+(no abbreviation)
+Full command:  FREEZE <FILE NAME>
+The purpose of the FREEZE command is to allow a player to save the
+current state of the game, so that it can be finished later. A
+plaque may not be generated from a frozen game. A file with the
+specified <file name> and type '.trk' is created (if necessary) in
+the current directory, and all pertinent information about the game
+is written to that file. The game may be continued as usual or be
+terminated at the user's option.
+
+
+To restart a game created by the “FREEZE” command, the user need only
+type “FROZEN” in response to the initial question about the type of
+game desired, followed by the <file name>.
+
+**********
+*        *
+**********
 
 Left Mouse click - invokes impulse travel within the quadrant

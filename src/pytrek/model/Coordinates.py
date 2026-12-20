@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pytrek.Constants import MAXIMUM_COORDINATE
 from pytrek.Constants import MINIMUM_COORDINATE
 from pytrek.engine.Direction import Direction
+from pytrek.model.FrozenStates import CoordinatesState
 
 
 @dataclass
@@ -13,8 +14,8 @@ class Coordinates:
     """
     Base class for sector and quadrant coordinates
     """
-    x: int = 0
-    y: int = 0
+    x: int = 1
+    y: int = 1
 
     def valid(self) -> bool:
         """
@@ -68,7 +69,7 @@ class Coordinates:
 
         return newCoordinates
 
-    def toJson(self):
+    def toJson(self) -> CoordinatesState:
 
         return {
             'x': self.x,
@@ -78,7 +79,7 @@ class Coordinates:
     @classmethod
     def toCoordinates(cls, values: str) -> "Coordinates":
         """
-        Assumes the string is in the format x,y;  e.g. '0,0' or '5,5'
+        Assumes the string is in the format x,y;  e.g. '1,1' or '5,5'
 
         Args:
             values: The string representation
@@ -92,7 +93,7 @@ class Coordinates:
 
         coordinates: Coordinates = Coordinates(x=x, y=y)
         if not coordinates.valid():
-            coordinates = Coordinates(x=0, y=0)
+            coordinates = Coordinates(x=1, y=1)
 
         return coordinates
 
@@ -100,6 +101,11 @@ class Coordinates:
         return f"({self.x},{self.y})"
 
     def __str__(self) -> str:
+        """
+        When serializing Coordinates to pytrek.ini,
+        configparser serializes the Coordinates value using
+        this method.
+        """
         return f"{self.x},{self.y}"
 
     def __eq__(self, other) -> bool:
@@ -113,4 +119,4 @@ class Coordinates:
             return False
 
 def coordinateFactory() -> Coordinates:
-    return Coordinates(0, 0)
+    return Coordinates(1, 1)

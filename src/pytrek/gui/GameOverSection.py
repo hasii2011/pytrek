@@ -31,13 +31,17 @@ OUTCOME_MESSAGES: Dict[GameOutcome, str] = {
         'Federation resources are exhausted — your time has run out!  '
         'The Klingon Empire has conquered the galaxy.'
     ),
+    GameOutcome.LostInTransporter: (
+        'The starbase long-range transporter beam failed to rematerialize your ship.  '
+        'The Enterprise is lost in subspace.'
+    ),
 }
 
 
 class GameOverSection(BaseSection):
     """
     Modal overlay section that displays the terminal game outcome (Victory, Out of Energy,
-    or Time Expired) and allows the player to quit the application.
+    Time Expired, or Lost in Transporter) and allows the player to quit the application.
     """
 
     def __init__(self, width: int, height: int):
@@ -82,6 +86,11 @@ class GameOverSection(BaseSection):
     def on_hide_section(self):
         self._uiManager.disable()
 
-    def on_key_release(self, symbol: int, modifiers: int):
+    def on_key_press(self, symbol: int, modifiers: int):
+        """
+        Exit only on a fresh key press after the dialog is shown, so releasing
+        the Return/Enter key that submitted the game-ending command cannot
+        immediately dismiss the dialog.
+        """
         if symbol == arcadeKey.Q or symbol == arcadeKey.ESCAPE or symbol == arcadeKey.RETURN:
             arcadeExit()

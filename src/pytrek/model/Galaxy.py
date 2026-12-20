@@ -14,10 +14,14 @@ from pytrek.Constants import GALAXY_ROWS
 from pytrek.Constants import GALAXY_COLUMNS
 from pytrek.Constants import MAX_KLINGONS_PER_QUADRANT
 
+from pytrek.engine.Computer import Computer
 from pytrek.engine.GameEngine import GameEngine
 from pytrek.engine.Intelligence import Intelligence
 
 from pytrek.model.Coordinates import Coordinates
+from pytrek.model.FrozenStates import CoordinatesState
+from pytrek.model.FrozenStates import GalaxyState
+from pytrek.model.FrozenStates import QuadrantState
 from pytrek.model.Quadrant import Quadrant
 
 from pytrek.settings.GameSettings import GameSettings
@@ -44,6 +48,7 @@ class Galaxy(metaclass=SingletonV3):
     """
     def __init__(self):
         """"""
+        self._computer:     Computer      = Computer()
         self._gameEngine:   GameEngine    = GameEngine()
         self._intelligence: Intelligence  = Intelligence()
         self._gameState:    GameState     = GameState()
@@ -93,6 +98,32 @@ class Galaxy(metaclass=SingletonV3):
 
         return randomCoordinates
 
+    def findNearestStarBase(self, origin: Coordinates) -> Quadrant | None:
+        """
+        Single O(64) scan of the galaxy to find the quadrant containing a
+        StarBase closest to origin.
+
+        Args:
+            origin: Quadrant coordinates from which to measure galactic distance
+
+        Returns: Nearest Quadrant with a StarBase, or None if no starbases remain
+        """
+        nearestQuadrant: Quadrant | None = None
+        nearestDistance: float           = float('inf')
+
+        for quadrantRow in self.quadrants:
+            for quadrant in quadrantRow:
+                if quadrant.hasStarBase is True:
+                    distance: float = self._computer.computeGalacticDistance(
+                        startQuadrantCoordinates=origin,
+                        endQuadrantCoordinates=quadrant.coordinates,
+                    )
+                    if distance < nearestDistance:
+                        nearestDistance = distance
+                        nearestQuadrant = quadrant
+
+        return nearestQuadrant
+
     def getCommanderCoordinates(self) -> OptionalCoordinates:
         """
         Single O(64) scan of the galaxy.
@@ -135,10 +166,47 @@ class Galaxy(metaclass=SingletonV3):
 
     def getQuadrant(self, quadrantCoordinates: Coordinates) -> Quadrant:
 
-        quadrantRow: QuadrantRow = self.quadrants[quadrantCoordinates.y]
-        quadrant:    Quadrant    = quadrantRow[quadrantCoordinates.x]
+        assert quadrantCoordinates.valid(), f'Invalid quadrant coordinates: {quadrantCoordinates}'
+
+        quadrantRow: QuadrantRow = self.quadrants[quadrantCoordinates.y - 1]
+        quadrant:    Quadrant    = quadrantRow[quadrantCoordinates.x - 1]
 
         return quadrant
+
+    def freezeState(self) -> GalaxyState:
+        """
+        Serializes all 64 quadrants and the current quadrant coordinates to a dictionary.
+
+        Returns:
+            Dictionary containing currentQuadrantCoordinates and quadrants grid
+        """
+        quadrantsData: List[List[QuadrantState]] = []
+        for quadrantRow in self.quadrants:
+            rowData: List[QuadrantState] = []
+            for quadrant in quadrantRow:
+                rowData.append(quadrant.freezeState())
+            quadrantsData.append(rowData)
+
+        return {
+            'currentQuadrantCoordinates': self._currentQuadrant.coordinates.toJson(),
+            'quadrants':                  quadrantsData,
+        }
+
+    def thawState(self, galaxyData: GalaxyState):
+        """
+        Restores all 64 quadrants and currentQuadrant in-place from frozen state data.
+
+        Args:
+            galaxyData: Frozen galaxy dictionary produced by freezeState()
+        """
+        quadrantsData: List[List[QuadrantState]] = galaxyData['quadrants']
+        for rowIdx, rowData in enumerate(quadrantsData):
+            for colIdx, quadrantData in enumerate(rowData):
+                self.quadrants[rowIdx][colIdx].thawState(quadrantData)
+
+        currentCoordDict: CoordinatesState = galaxyData['currentQuadrantCoordinates']
+        currentCoords:    Coordinates    = Coordinates(x=int(currentCoordDict['x']), y=int(currentCoordDict['y']))
+        self._currentQuadrant = self.getQuadrant(quadrantCoordinates=currentCoords)
 
     def _addEnemies(self):
 
@@ -162,9 +230,9 @@ class Galaxy(metaclass=SingletonV3):
     def _createGalaxy(self):
 
         self.quadrants = GalaxyGrid([])
-        for y in range(GALAXY_ROWS):
+        for y in range(1, GALAXY_ROWS + 1):
             quadrantRow: QuadrantRow = QuadrantRow([])
-            for x in range(GALAXY_COLUMNS):
+            for x in range(1, GALAXY_COLUMNS + 1):
                 coordinates = Coordinates(x, y)
                 quadrant = Quadrant(coordinates)
                 quadrantRow.append(quadrant)
@@ -227,8 +295,8 @@ class Galaxy(metaclass=SingletonV3):
         coordinates: Coordinates = self._intelligence.generateQuadrantCoordinates()
         self.logger.debug(f'Current Quadrant set to: {coordinates}')
 
-        row: QuadrantRow = self.quadrants[coordinates.y]
-        self._currentQuadrant = row[coordinates.x]
+        row: QuadrantRow = self.quadrants[coordinates.y - 1]
+        self._currentQuadrant = row[coordinates.x - 1]
 
     def _getQuadrantTotalEnemies(self, quadrant: Quadrant) -> int:
         totalEnemies: int = quadrant.klingonCount + quadrant.commanderCount + quadrant.superCommanderCount
@@ -326,7 +394,7 @@ class Galaxy(metaclass=SingletonV3):
             quadRow = self.quadrants[y]
             for x in range(GALAXY_COLUMNS):
                 quadrant: Quadrant = quadRow[x]
-                self.logger.debug(f'Quadrant({x},{y}) Klingon Count: {quadrant.klingonCount}')
+                self.logger.debug(f'Quadrant({quadrant.coordinates}) Klingon Count: {quadrant.klingonCount}')
 
     def __configureTestWinningGame(self):
         """

@@ -16,6 +16,8 @@ from pytrek.settings.Defaults import DEFAULT_LONE_COMMANDER_PROBABILITY as DEFAU
 from pytrek.settings.Defaults import DEFAULT_MAXIMUM_COMMANDERS as DEFAULT_MAXIMUM_COMMANDERS
 from pytrek.settings.Defaults import DEFAULT_SST_BASE_TIME_FACTOR as DEFAULT_SST_BASE_TIME_FACTOR
 from pytrek.settings.Defaults import DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER as DEFAULT_SUPER_NOVA_INTERVAL_MULTIPLIER
+from pytrek.settings.Defaults import DEFAULT_TRANSPORTER_BASE_PROBABILITY as DEFAULT_TRANSPORTER_BASE_PROBABILITY
+from pytrek.settings.Defaults import DEFAULT_TRANSPORTER_DECAY_PER_QUADRANT as DEFAULT_TRANSPORTER_DECAY_PER_QUADRANT
 from pytrek.settings.SoundVolume import SoundVolume
 from pytrek.settings.TorpedoSpeeds import TorpedoSpeeds
 
@@ -65,6 +67,8 @@ class GameSettings(DynamicConfiguration, metaclass=SingletonV3):
     phaserBurstToTerminate:                   float
     damageAdjuster:                           float
     superNovaIntervalMultiplier:                float
+    transporterBaseProbability:                 float
+    transporterDecayPerQuadrant:                float
     noviceTorpedoSpeeds:                      TorpedoSpeeds
     fairTorpedoSpeeds:                        TorpedoSpeeds
     goodTorpedoSpeeds:                        TorpedoSpeeds

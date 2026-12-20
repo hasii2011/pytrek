@@ -15,6 +15,9 @@ from pytrek.engine.devices.DeviceStatus import DeviceStatus
 
 from pytrek.gui.MessageConsoleProxy import MessageConsoleProxy
 
+from pytrek.model.FrozenStates import DeviceManagerState
+from pytrek.model.FrozenStates import DeviceState
+
 
 class DeviceManager(metaclass=SingletonV3):
 
@@ -94,8 +97,68 @@ class DeviceManager(metaclass=SingletonV3):
 
     def setDeviceDamage(self, deviceType: DeviceType, damageValue: float):
 
-        self.logger.debug(f"set damage deviceType: {deviceType}, damageValue: {damageValue}")
-        self.deviceMap[deviceType].damage = damageValue
+        self.logger.debug(f'set damage deviceType: {deviceType}, damageValue: {damageValue}')
+        device: Device = self.deviceMap[deviceType]
+        if damageValue <= 0.0:
+            device.damage       = 0.0
+            device.deviceStatus = DeviceStatus.Up
+        else:
+            device.damage       = damageValue
+            device.deviceStatus = DeviceStatus.Damaged
+
+    def incrementDeviceDamage(self, deviceType: DeviceType, extraDamage: float):
+        """
+        Increments the specified device's damage by extraDamage and marks it Damaged.
+
+        Args:
+            deviceType:  The ship device to damage
+            extraDamage: Positive damage amount to add
+        """
+        if extraDamage > 0.0:
+            device: Device = self.deviceMap[deviceType]
+            device.damage       += extraDamage
+            device.deviceStatus  = DeviceStatus.Damaged
+            self.logger.debug(f'incremented damage deviceType: {deviceType}, extraDamage: {extraDamage}, total: {device.damage}')
+
+    def isDamaged(self, deviceType: DeviceType) -> bool:
+        """
+        Returns True if the specified device currently has damage > 0.0.
+        """
+        if self.deviceMap[deviceType].damage > 0.0:
+            return True
+        return False
+
+    def freezeState(self) -> DeviceManagerState:
+        """
+        Serializes all device statuses and damage levels to a JSON-compatible dictionary.
+
+        Returns:
+            Dictionary mapping each DeviceType name to its status and damage
+        """
+        devicesData: DeviceManagerState = DeviceManagerState({})
+        for deviceType, device in self.deviceMap.items():
+            devicesData[deviceType.name] = {
+                'deviceStatus': device.deviceStatus.name,
+                'damage':       device.damage,
+            }
+        return devicesData
+
+    def thawState(self, deviceData: DeviceManagerState):
+        """
+        Restores all device statuses and damage levels in-place from frozen state data.
+
+        Args:
+            deviceData: Frozen device dictionary produced by freezeState()
+        """
+        for deviceType in DeviceType:
+            device: Device = self.deviceMap[deviceType]
+            if deviceType.name in deviceData:
+                entry: DeviceState  = deviceData[deviceType.name]
+                device.deviceStatus = DeviceStatus[entry['deviceStatus']]
+                device.damage       = float(entry['damage'])
+            else:
+                device.deviceStatus = DeviceStatus.Up
+                device.damage       = 0.0
 
     def _reportRepair(self, device: Device, repairUnits: float):
 
@@ -110,7 +173,7 @@ class DeviceManager(metaclass=SingletonV3):
             devRep = (
                 f"deviceType: {deviceType:27} "
                 f"deviceStatus: {device.deviceStatus:7} "
-                f"damage: {device.damage:4.4} \n"
+                f"damage: {device.damage} \n"
             )
             myRep += devRep
         return myRep

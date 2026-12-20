@@ -1,6 +1,4 @@
 
-from typing import cast
-
 from dataclasses import dataclass
 
 from pytrek.engine.devices.DeviceType import DeviceType
@@ -10,9 +8,9 @@ from pytrek.engine.devices.DeviceStatus import DeviceStatus
 @dataclass
 class Device:
 
-    deviceType:   DeviceType   = cast(DeviceType, None)
-    deviceStatus: DeviceStatus = cast(DeviceStatus, None)
-    damage:       float        = 0.0
+    deviceType:   DeviceType
+    deviceStatus: DeviceStatus
+    damage:       float = 0.0
 
     def __repr__(self):
 

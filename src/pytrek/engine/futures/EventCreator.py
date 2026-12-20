@@ -64,10 +64,11 @@ class EventCreator:
 
         return futureEvent
 
-    def createCommanderDestroysBase(self, coordinates: Coordinates) -> FutureEvent:
+    def createCommanderDestroysBaseEvent(self, coordinates: Coordinates | None = None) -> FutureEvent:
 
         futureEvent: FutureEvent = FutureEvent(type=FutureEventType.COMMANDER_DESTROYS_BASE)
         futureEvent.quadrantCoordinates = coordinates
+        futureEvent.callback            = self._futureEventHandlers.commanderDestroysBaseEventHandler
 
         return futureEvent
 
