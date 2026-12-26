@@ -29,7 +29,7 @@ CommandPattern = NewType('CommandPattern', str)
 REST_CMD:    CommandPattern = CommandPattern('^r |^rest ')
 PHASERS_CMD: CommandPattern = CommandPattern('^p |^phasers ')
 PHOTONS_CMD: CommandPattern = CommandPattern('^pho |^photons ')
-WARP_CMD:    CommandPattern = CommandPattern('w |^warp ')
+WARP_CMD:    CommandPattern = CommandPattern('^w |^warp ')
 MOVE_CMD:    CommandPattern = CommandPattern('^m |^move ')
 LRSCAN_CMD:  CommandPattern = CommandPattern('^l|^lrscan')
 DAMAGES_CMD: CommandPattern = CommandPattern('^da|^damages')
@@ -39,6 +39,7 @@ HELP_CMD:    CommandPattern = CommandPattern('^help')
 DOCK_CMD:    CommandPattern = CommandPattern('^d|^dock')
 FREEZE_CMD:  CommandPattern = CommandPattern('^freeze\\b')
 FROZEN_CMD:  CommandPattern = CommandPattern('^frozen\\b')
+NEW_CMD:     CommandPattern = CommandPattern(r'^\s*(new|restart)\s*$')
 QUIT_CMD:    CommandPattern = CommandPattern('^q|^quit')
 #
 # The following is for debugging events;  Requires that the debugEvents key
@@ -65,6 +66,7 @@ PatternToCommandType: Dict[CommandPattern, CommandType] = {
     DOCK_CMD:    CommandType.Dock,
     FREEZE_CMD:  CommandType.Freeze,
     FROZEN_CMD:  CommandType.Frozen,
+    NEW_CMD:     CommandType.NewGame,
     EVENT_CMD:   CommandType.Event,
     QUIT_CMD:    CommandType.Quit
 }
@@ -123,7 +125,7 @@ class CommandParser:
                 self._parseFreeze(rawCommandStr=commandStr, parsedCommand=parsedCommand)
             case CommandType.Frozen:
                 self._parseFrozen(rawCommandStr=commandStr, parsedCommand=parsedCommand)
-            case CommandType.Quit:
+            case CommandType.NewGame | CommandType.Quit:
                 pass            # nothing else to do
             case CommandType.Event:
                 if self._gameSettings.debugEvents is True:

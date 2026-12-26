@@ -17,7 +17,7 @@ class StdConfirmationDialog:
     change it
     """
     @classmethod
-    def displayMessageBox(cls, uiManager: UIManager, msg: str, callback: Callable):
+    def displayMessageBox(cls, uiManager: UIManager, msg: str, callback: Callable) -> UIMessageBox:
         """
         Displays a message box with a 'Ok' and 'Cancel' button to
 
@@ -38,3 +38,4 @@ class StdConfirmationDialog:
             callback(event.action)
 
         uiManager.add(messageBox)
+        return messageBox

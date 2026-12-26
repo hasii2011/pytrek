@@ -72,7 +72,9 @@ from arcade import run as arcadeRun
 
 from pytrek.CommandHandler import CommandHandler
 
+from pytrek.GameSession import resetSingletons
 from pytrek.GameState import GameState
+from pytrek.SoundMachine import SoundMachine
 
 from pytrek.LocateResources import LocateResources
 
@@ -190,10 +192,10 @@ class PyTrek(View):
     def on_hide_view(self):
         self._sectionManager.disable()
         # Remove the handler when this view is no longer active
-        self.window.pop_handlers()
+        self.window.remove_handlers(on_close=self.onWindowClose)
 
     def on_update(self, delta_time: float):
-        if self._gameOver is False:
+        if self._gameOver is False and self.gameOverSection.enabled is False:
             self._checkLowResourceWarnings()
             outcome: GameOutcome = self._gameEngine.evaluateGameOutcome()
             if outcome != GameOutcome.Active:
@@ -260,7 +262,7 @@ class PyTrek(View):
 
         self.warpEffectSection   = WarpEffectSection(width=viewWidth, height=viewHeight)
         self.deviceStatusSection = DeviceStatusSection(enabled=False)
-        self.gameOverSection     = GameOverSection(width=viewWidth, height=viewHeight)
+        self.gameOverSection     = GameOverSection(width=viewWidth, height=viewHeight, newGameCallback=self._startNewGame)
 
         #
         # Make the sections available
@@ -277,6 +279,14 @@ class PyTrek(View):
         self._sectionManager.add_section(self.warpEffectSection)
         self._sectionManager.add_section(self.deviceStatusSection)
         self._sectionManager.add_section(self.gameOverSection)
+
+    def _startNewGame(self):
+        self.window.hide_view()
+        self._commandInputSection.dispose()
+        self._enterpriseMediator.cancelWarp()
+        SoundMachine().stopAll()
+        resetSingletons()
+        self.window.show_view(PyTrek())
 
     def _handleCommands(self, commandStr: str):
         try:
@@ -320,6 +330,7 @@ class PyTrek(View):
         self.logger.info(f'Game ended with outcome: {outcome}')
         self._gameOver = True
         self._eventEngine.pause()
+        self._enterpriseMediator.cancelWarp()
         self._commandInputSection.enabled = False
         self.gameOverSection.showOutcome(outcome=outcome)
 
@@ -347,9 +358,7 @@ def main():
 
     _disableMacOSPersistenceIgnoreState()
     arcadeWindow: Window = Window(title=SCREEN_TITLE, width=SCREEN_WIDTH, height=SCREEN_HEIGHT, resizable=True)
-    game:         PyTrek = PyTrek()
-
-    arcadeWindow.show_view(game)
+    arcadeWindow.show_view(PyTrek())
 
     arcadeRun()
 

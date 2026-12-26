@@ -24,6 +24,7 @@ class CommandType(str, Enum):
     Impulse   = 'Impulse'
     Mine      = 'Mine'
     Move      = 'Move'
+    NewGame   = 'NewGame'
     Orbit     = 'Orbit'
     Phasers   = 'Phasers'
     Photons   = 'Photons'

@@ -14,6 +14,7 @@ from arcade.gui import UIManager
 from arcade.gui import UIBoxLayout
 from arcade.gui import UIInputText
 from arcade.gui import UIKeyPressEvent
+from arcade.gui import UITextInputEvent
 from arcade.gui import UIAnchorLayout
 
 from arcade import key as arcadeKey
@@ -60,6 +61,9 @@ class CommandInputText(UIInputText):
                 capturedText: str = self.text
                 self.text = ''
                 self._callback(capturedText)
+                eventHandled = True
+            elif isinstance(event, UITextInputEvent) and event.text in ('\r', '\n'):
+                # Return can also send a text event after submitting the command.
                 eventHandled = True
             else:
                 eventHandled = super().on_event(event)
@@ -183,4 +187,10 @@ class CommandInputSection(BaseSection):
         self._inputField.focused = True
 
     def on_hide_section(self):
+        # Bypass the click-away override so the hidden caret stops blinking.
+        UIInputText.deactivate(self._inputField)
         self._uiManager.disable()
+
+    def dispose(self):
+        # Detach the widget tree holding the command callback only on permanent removal.
+        self._uiManager.clear()

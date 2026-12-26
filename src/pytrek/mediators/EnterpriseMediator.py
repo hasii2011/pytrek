@@ -365,6 +365,10 @@ class EnterpriseMediator(MissesMediator):
 
         return directionData
 
+    def cancelWarp(self):
+        unschedule(self._checkEffectComplete)
+        self._warpEffectSection.enabled = False
+
     def _checkEffectComplete(self, _deltaTime: float):
         """
         This method is scheduled to periodically query to see if the warp effect is done;
@@ -377,8 +381,7 @@ class EnterpriseMediator(MissesMediator):
         effectComplete: bool = self._warpEffectSection.isEffectComplete()
         if effectComplete:
             print('Warp effect is done')
-            unschedule(self._checkEffectComplete)
-            self._warpEffectSection.enabled = False
+            self.cancelWarp()
             self._warpTravelCallback(self._destinationQuadrantsCoordinates, self._destinationSectorCoordinates)
 
     def _validateCoordinates(self, coordinate: Coordinates, minX: int, maxX: int, minY: int, maxY: int):

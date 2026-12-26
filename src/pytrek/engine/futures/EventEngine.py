@@ -64,8 +64,8 @@ class EventEngine(metaclass=SingletonV3):
         self._scheduleRecurringEvents(eventType=FutureEventType.TRACTOR_BEAM)
         self._scheduleRecurringEvents(eventType=FutureEventType.SUPER_NOVA)
 
-        # I do not know what a Number is; Tell mypy so
-        arcadeSchedule(function_pointer=self._doEventChecking, interval=EventEngine.EVENT_CHECK_INTERVAL)
+        self._checkingEvents: bool = False
+        self.resume()
 
     def getEvent(self, eventType: FutureEventType) -> FutureEvent:
         return self._eventMap[eventType]
@@ -113,10 +113,14 @@ class EventEngine(metaclass=SingletonV3):
         self._fireEvent(eventToFire=eventToFire)
 
     def pause(self):
-        """
-        Pauses periodic event checking when the game has ended.
-        """
-        arcadeUnschedule(self._doEventChecking)
+        if self._checkingEvents is True:
+            arcadeUnschedule(self._doEventChecking)
+            self._checkingEvents = False
+
+    def resume(self):
+        if self._checkingEvents is False:
+            arcadeSchedule(function_pointer=self._doEventChecking, interval=EventEngine.EVENT_CHECK_INTERVAL)
+            self._checkingEvents = True
 
     def freezeState(self) -> EventEngineState:
         """

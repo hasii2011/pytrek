@@ -74,6 +74,8 @@ class HelpView(View):
 
     def on_hide_view(self):
         self._uiManager.disable()
+        # Each Help command creates a new view. Release the buttons holding the return callback.
+        self._uiManager.clear()
 
     def _createLabel(self, text: str = '', height: int = 16, fontSize: int = 12) -> UILabel:
 

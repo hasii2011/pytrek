@@ -122,6 +122,8 @@ class CommandHandler:
                 self._freezeGame(saveName=parsedCommand.saveFileName)
             case CommandType.Frozen:
                 self._frozenGame(saveName=parsedCommand.saveFileName)
+            case CommandType.NewGame:
+                self._view.gameOverSection.confirmNewGame()
             case CommandType.Quit:
                 arcadeExit()
             case _:

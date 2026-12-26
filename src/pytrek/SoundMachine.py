@@ -6,6 +6,7 @@ from logging import Logger
 from logging import getLogger
 
 from enum import Enum
+from weakref import WeakSet
 
 from codeallybasic.SingletonV3 import SingletonV3
 
@@ -69,6 +70,7 @@ class SoundMachine(metaclass=SingletonV3):
         self.logger: Logger = getLogger(__name__)
 
         self._gameSettings: GameSettings = GameSettings()
+        self._players: WeakSet[Player] = WeakSet()
 
         self._unableToComply:        Sound = self.loadSound(bareFileName=SoundType.UnableToComply.value)
         self._docked:                Sound = self.loadSound(bareFileName=SoundType.Docked.value)
@@ -145,7 +147,12 @@ class SoundMachine(metaclass=SingletonV3):
         soundToPlay: Sound = self._sounds[soundType]
 
         player: Player = soundToPlay.play(self._gameSettings.soundVolume.value, speed=speed)
+        self._players.add(player)
         return player
+
+    def stopAll(self):
+        for player in list(self._players):
+            self.stopSound(player)
 
     def stopSound(self, player: Player):
         """
@@ -155,3 +162,4 @@ class SoundMachine(metaclass=SingletonV3):
             player: The pyglet media Player returned by playSound
         """
         stop_sound(player)
+        self._players.discard(player)

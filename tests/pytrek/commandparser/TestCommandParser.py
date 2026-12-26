@@ -42,6 +42,16 @@ class TestCommandParser(UnitTestBase):
     def tearDown(self):
         super().tearDown()
 
+    def testNewGameCommand(self):
+        for command in ('new', 'RESTART', ' New '):
+            with self.subTest(command=command):
+                self.assertEqual(CommandType.NewGame, self._processCommand(command).commandType)
+
+    def testNewGameRequiresWholeCommand(self):
+        for command in ('newest', 'restartnow', 'new 7', 'restart save'):
+            with self.subTest(command=command), self.assertRaises(InvalidCommandException):
+                self._processCommand(command)
+
     def testRestCommand(self):
 
         parseCommand: ParsedCommand = self._processCommand('rest 6')
