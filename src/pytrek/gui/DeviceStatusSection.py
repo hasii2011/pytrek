@@ -190,7 +190,8 @@ class DeviceStatusSection(BaseSection):
             textRow: DeviceTextRow = self._deviceTextRows[deviceType]
             textRow.damageText.text = f' {damage:.2f}'
             textRow.statusText.text = f' {deviceStatus}'
-            textRow.statusText.color = statusColor
+            if textRow.statusText.color != statusColor:
+                textRow.statusText.color = statusColor
 
             textRow.typeText.draw()
             textRow.damageText.draw()

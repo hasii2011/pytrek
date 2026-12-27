@@ -107,8 +107,9 @@ class MessageConsoleSection(BaseSection):
         for index, textObj in enumerate(self._textObjects):
             if index < len(visibleLines):
                 msg: MessageLine = visibleLines[index]
-                textObj.text  = msg.message
-                textObj.color = msg.textColor
+                textObj.text = msg.message
+                if textObj.color != msg.textColor:
+                    textObj.color = msg.textColor
                 textObj.draw()
             else:
                 textObj.text = ''

@@ -178,7 +178,8 @@ class StatusConsoleSection(BaseSection):
             # Get the pre-instantiated text object for this index
             textObject: Text = self._valueTextObjects[index]
             textObject.text = propertyStr
-            textObject.color = baseTextColor
+            if textObject.color != baseTextColor:
+                textObject.color = baseTextColor
             textObject.draw()
 
             runningY = runningY + INLINE_STATUS_OFFSET

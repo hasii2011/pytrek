@@ -3,9 +3,17 @@ from typing import List
 
 from unittest import TestSuite
 from unittest import main as unitTestMain
+from unittest.mock import PropertyMock
+from unittest.mock import call
+from unittest.mock import patch
+
+from arcade import Text
+from arcade.color import RED
+from arcade.color import WHITE
 
 from tests.ProjectTestBase import ProjectTestBase
 
+from pytrek.gui.ConsoleMessageType import ConsoleMessageType
 from pytrek.gui.MessageConsoleSection import MAX_HISTORY_LINES
 from pytrek.gui.MessageConsoleSection import MAX_VISIBLE_LINES
 from pytrek.gui.MessageConsoleSection import MessageConsoleSection
@@ -20,6 +28,25 @@ class TestMessageConsoleSection(ProjectTestBase):
     def setUp(self):
         super().setUp()
         self.messageConsole: MessageConsoleSection = MessageConsoleSection(left=0, bottom=0, width=0, height=0)
+
+    def testOnlyChangedMessageColorsAreSet(self):
+
+        self.messageConsole.displayMessage('Ready')
+        self.messageConsole.displayMessage('Ready', ConsoleMessageType.Warning)
+
+        # Reusing a slot can change its warning color even when the message stays the same.
+        for current, changed in ((WHITE, RED), (RED, WHITE)):
+            with (
+                patch.object(Text, 'text', new_callable=PropertyMock, return_value='Ready'),
+                patch.object(Text, 'color', new_callable=PropertyMock, return_value=current) as color,
+                patch.object(Text, 'draw') as draw,
+                patch.object(self.messageConsole, 'drawDebug'),
+            ):
+                self.messageConsole.on_draw()
+
+            self.assertNotIn(call(current), color.call_args_list)
+            self.assertIn(call(changed), color.call_args_list)
+            self.assertEqual(2, draw.call_count)
 
     def testMaxBufferedMessages(self):
 
