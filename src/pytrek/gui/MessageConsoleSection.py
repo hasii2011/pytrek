@@ -107,14 +107,18 @@ class MessageConsoleSection(BaseSection):
         for index, textObj in enumerate(self._textObjects):
             if index < len(visibleLines):
                 msg: MessageLine = visibleLines[index]
-                textObj.text  = msg.message
-                textObj.color = msg.textColor
+                if textObj.text != msg.message:
+                    textObj.text = msg.message
+                if textObj.color != msg.textColor:
+                    textObj.color = msg.textColor
                 textObj.draw()
-            else:
+            elif textObj.text != '':
                 textObj.text = ''
 
         if self._scrollOffset > 0:
-            self._scrollHint.text = f'^ +{self._scrollOffset} (click for latest)'
+            scrollHintStr: str = f'^ +{self._scrollOffset} (click for latest)'
+            if self._scrollHint.text != scrollHintStr:
+                self._scrollHint.text = scrollHintStr
             self._scrollHint.draw()
 
         self.drawDebug()

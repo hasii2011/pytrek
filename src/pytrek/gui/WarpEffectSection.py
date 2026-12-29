@@ -110,7 +110,9 @@ class WarpEffectSection(BaseSection):
         if self._emitter:
             self._emitter.draw()
             if not self.isEffectComplete():
-                self._warpingText.text = f'Warping: {self._emitter.get_count()}'
+                warpingStr: str = f'Warping: {self._emitter.get_count()}'
+                if self._warpingText.text != warpingStr:
+                    self._warpingText.text = warpingStr
                 self._warpingText.draw()
         self.drawDebug()
 

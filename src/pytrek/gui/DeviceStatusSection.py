@@ -187,10 +187,15 @@ class DeviceStatusSection(BaseSection):
             else:
                 assert False, f'Unknown device status {deviceStatus}'
 
+            damageStr: str = f' {damage:.2f}'
+            statusStr: str = f' {deviceStatus}'
             textRow: DeviceTextRow = self._deviceTextRows[deviceType]
-            textRow.damageText.text = f' {damage:.2f}'
-            textRow.statusText.text = f' {deviceStatus}'
-            textRow.statusText.color = statusColor
+            if textRow.damageText.text != damageStr:
+                textRow.damageText.text = damageStr
+            if textRow.statusText.text != statusStr:
+                textRow.statusText.text = statusStr
+            if textRow.statusText.color != statusColor:
+                textRow.statusText.color = statusColor
 
             textRow.typeText.draw()
             textRow.damageText.draw()

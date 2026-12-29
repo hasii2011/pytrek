@@ -177,8 +177,10 @@ class StatusConsoleSection(BaseSection):
 
             # Get the pre-instantiated text object for this index
             textObject: Text = self._valueTextObjects[index]
-            textObject.text = propertyStr
-            textObject.color = baseTextColor
+            if textObject.text != propertyStr:
+                textObject.text = propertyStr
+            if textObject.color != baseTextColor:
+                textObject.color = baseTextColor
             textObject.draw()
 
             runningY = runningY + INLINE_STATUS_OFFSET
@@ -364,10 +366,19 @@ class StatusConsoleSection(BaseSection):
 
     def _showInternalValues(self):
 
-        self._opTimeValueText.text = f'{self._gameState.opTime:.2f}'
-        self._tBeamValueText.text = self.__getTimeString(FutureEventType.TRACTOR_BEAM)
-        self._sNovaValueText.text = self.__getTimeString(FutureEventType.SUPER_NOVA)
-        self._cAttackValueText.text = self.__getTimeString(FutureEventType.COMMANDER_ATTACKS_BASE)
+        opTimeStr: str = f'{self._gameState.opTime:.2f}'
+        tBeamStr:  str = self.__getTimeString(FutureEventType.TRACTOR_BEAM)
+        sNovaStr:  str = self.__getTimeString(FutureEventType.SUPER_NOVA)
+        cAttackStr: str = self.__getTimeString(FutureEventType.COMMANDER_ATTACKS_BASE)
+
+        if self._opTimeValueText.text != opTimeStr:
+            self._opTimeValueText.text = opTimeStr
+        if self._tBeamValueText.text != tBeamStr:
+            self._tBeamValueText.text = tBeamStr
+        if self._sNovaValueText.text != sNovaStr:
+            self._sNovaValueText.text = sNovaStr
+        if self._cAttackValueText.text != cAttackStr:
+            self._cAttackValueText.text = cAttackStr
 
         self._opTimeLabelText.draw()
         self._opTimeValueText.draw()
